@@ -29,13 +29,8 @@ PENDING_LOGIN_STATE: dict[int, dict] = {}
 
 
 def is_admin(user_id: int | None) -> bool:
-    if not user_id:
-        return False
-    if OWNER_ID and user_id == OWNER_ID:
-        return True
-    if ADMIN_IDS:
-        return user_id in ADMIN_IDS
-    return True
+    # Admin panel access is strictly limited to the configured owner.
+    return bool(user_id and OWNER_ID and user_id == OWNER_ID)
 
 
 def _make_btn(
