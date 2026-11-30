@@ -42,10 +42,15 @@ def _make_btn(
     label: str,
     callback_data: str | None = None,
     url: str | None = None,
+    style: str | None = None,
 ) -> InlineKeyboardButton:
     if url:
-        return InlineKeyboardButton(text=label, url=url)
-    return InlineKeyboardButton(text=label, callback_data=callback_data or "noop")
+        return InlineKeyboardButton(text=label, url=url, style=style)
+    return InlineKeyboardButton(
+        text=label,
+        callback_data=callback_data or "noop",
+        style=style,
+    )
 
 
 async def _cleanup_pending_client(tg_user_id: int) -> None:
@@ -58,18 +63,30 @@ async def _cleanup_pending_client(tg_user_id: int) -> None:
 
 def build_start_keyboard() -> InlineKeyboardMarkup:
     rows = [
-        [_make_btn("🟢 COMMANDS", callback_data="start:commands")],
         [
-            _make_btn("🔴 OWNER", callback_data="start:owner"),
+            _make_btn(
+                "🟢 COMMANDS",
+                callback_data="start:commands",
+                style="success",
+            )
+        ],
+        [
+            _make_btn(
+                "🔴 OWNER",
+                url=OWNER_URL if OWNER_URL else None,
+                callback_data=None if OWNER_URL else "start:owner",
+                style="danger",
+            ),
             _make_btn(
                 "🔵 SUPPORT GC",
                 url=SUPPORT_URL if SUPPORT_URL else None,
                 callback_data=None if SUPPORT_URL else "start:support",
+                style="primary",
             ),
         ],
         [
-            _make_btn("🟢 LOGIN", callback_data="start:login"),
-            _make_btn("🔴 LOGOUT", callback_data="start:logout"),
+            _make_btn("🟢 LOGIN", callback_data="start:login", style="success"),
+            _make_btn("🔴 LOGOUT", callback_data="start:logout", style="danger"),
         ],
     ]
     return InlineKeyboardMarkup(rows)
@@ -79,18 +96,20 @@ def build_start_text(user) -> str:
     name = html.escape(user.first_name or "User") if user else "User"
     user_id = user.id if user else 0
     return (
-        "<b>⚜️ AADI USERBOT ⚜️</b>\n"
-        "<i>JUST FOR FUN</i>\n\n"
+        "╭━━━━━━━━━━━━━━━━━━━━╮\n"
+        "       <b>⚜️ AADI USERBOT ⚜️</b>\n"
+        "       <i>YOUR PERSONAL FUN HUB</i>\n"
+        "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
         "🎮 <b>FUN & MINI GAMES</b>\n"
-        "(.joke, .flip, .roll, .rps, .calc)\n\n"
-        "🌹 <b>SHAYARI & RAID POOLS</b>\n"
-        "(.rd, .replyrd, .srd, .sreplyrd)\n\n"
-        "👤 <b>PROFILE & AUTOMATION</b>\n"
-        "(.clone, .dclone, .antisafe, .zup)\n\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"👤 <b>USER:</b> {name}\n"
-        f"🆔 <b>ID:</b> <code>{user_id}</code>\n"
-        "⚡ <b>STATUS:</b> READY"
+        "<code>.joke  .flip  .roll  .rps  .calc</code>\n\n"
+        "🌹 <b>SHAYARI & POOLS</b>\n"
+        "<code>.rd  .replyrd  .srd  .sreplyrd</code>\n\n"
+        "👤 <b>PROFILE & TOOLS</b>\n"
+        "<code>.clone  .dclone  .antisafe  .zup</code>\n\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"👤 <b>{name}</b>\n"
+        f"🆔 <code>{user_id}</code>\n"
+        "⚡ <b>STATUS:</b> <code>READY</code>"
     )
 
 
