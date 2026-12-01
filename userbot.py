@@ -37,12 +37,11 @@ AUTO_REACT_TARGETS: dict[tuple[int, int], str] = {}
 
 
 def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> str:
-    lines = [f"╭─ ◈ **{title.upper()}** ◈"]
+    lines = [f"> ◈ **{title.upper()}** ◈"]
     for k, v in rows:
-        lines.append(f"│ • **{k}:** {v}")
+        lines.append(f"> • **{k}:** {v}")
     if footer:
-        lines.append(f"│ • {footer}")
-    lines.append("╰──────────────────────")
+        lines.append(f"> • {footer}")
     return "\n".join(lines)
 
 
@@ -194,20 +193,12 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         t0 = time.perf_counter()
-        msg = await event.reply(_box("System Ping", [("Status", "Measuring latency...")]))
+        msg = await event.reply("Pinging...")
         ms = round((time.perf_counter() - t0) * 1000, 2)
         custom_owner = store.get_setting(f"owner_name:{owner_key}", OWNER_USERNAME)
         custom_emoji = store.get_setting(f"ping_emoji:{owner_key}", "⚡")
-        await msg.edit(
-            _box(
-                "System Ping",
-                [
-                    ("Latency", f"`{ms} ms`"),
-                    ("Owner", f"`@{custom_owner}`"),
-                    ("Indicator", custom_emoji or "Default"),
-                ],
-            )
-        )
+        emoji_part = f" {custom_emoji}" if custom_emoji else ""
+        await msg.edit(f"{emoji_part} Pong! `{ms} ms` | Owner: `@{custom_owner}`".strip())
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}uptime(?:\s|$)"))
     async def cmd_uptime(event):
@@ -1257,6 +1248,28 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not event.sender_id or event.sender_id == self_id:
             return
 
+        # Run auto-react first on every incoming message from target so it never gets blocked
+        react_emoji = AUTO_REACT_TARGETS.get((event.chat_id, event.sender_id))
+        if not react_emoji and event.sender_id:
+            for (c_id, u_id), em in list(AUTO_REACT_TARGETS.items()):
+                if u_id == event.sender_id and (c_id == event.chat_id or abs(c_id) == abs(event.chat_id)):
+                    react_emoji = em
+                    break
+        if react_emoji:
+            try:
+                peer = await event.get_input_chat()
+                await client(
+                    SendReactionRequest(
+                        peer=peer,
+                        msg_id=event.id,
+                        reaction=[ReactionEmoji(emoticon=react_emoji)],
+                        big=False,
+                        add_to_recent=True,
+                    )
+                )
+            except Exception as exc:
+                logger.warning("Auto-react error for user=%s chat=%s: %s", event.sender_id, event.chat_id, exc)
+
         rr_key = (event.chat_id, event.sender_id)
         if rr_key in REPLY_RAID_TARGETS:
             rem = REPLY_RAID_TARGETS.get(rr_key)
@@ -1284,20 +1297,6 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             if (owner_key, event.chat_id) not in APPROVED_DMS:
                 await event.reply("🛡️ AntiSafe active: Owner ke approve karne tak DMs hold par hain.")
                 return
-
-        react_emoji = AUTO_REACT_TARGETS.get((event.chat_id, event.sender_id))
-        if react_emoji:
-            try:
-                peer = await event.get_input_chat()
-                await client(
-                    SendReactionRequest(
-                        peer=peer,
-                        msg_id=event.id,
-                        reaction=[ReactionEmoji(emoticon=react_emoji)],
-                    )
-                )
-            except Exception as exc:
-                logger.debug("Auto-react skipped: %s", exc)
 
         ar_txt = AUTOREPLY_MSG.get(owner_key)
         if ar_txt and event.mentioned:
