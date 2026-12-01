@@ -18,6 +18,19 @@ class ShayariStore:
         self.db_path = db_path
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
+        self._load_text_pools()
+
+    def _load_text_pools(self) -> None:
+        """Seed only empty pools from pools/*.txt; never replace database content."""
+        pools_dir = Path(__file__).resolve().parent / "pools"
+        for pool_name in POOLS:
+            file_path = pools_dir / f"{pool_name}.txt"
+            if self.count_items(pool_name) != 0 or not file_path.is_file():
+                continue
+            raw = file_path.read_text(encoding="utf-8-sig")
+            entries = [part.strip() for part in raw.split("---") if part.strip()]
+            for entry in entries:
+                self.add_item(pool_name, entry, added_by=0)
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
