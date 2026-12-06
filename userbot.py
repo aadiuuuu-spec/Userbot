@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import math
 import os
@@ -14,7 +15,7 @@ from telethon.tl.functions.channels import EditBannedRequest, InviteToChannelReq
 from telethon.tl.functions.messages import SendReactionRequest
 from telethon.tl.functions.photos import DeletePhotosRequest, GetUserPhotosRequest, UploadProfilePhotoRequest
 from telethon.tl.functions.users import GetFullUserRequest
-from telethon.tl.types import ChatBannedRights, InputPhoto, ReactionEmoji
+from telethon.tl.types import ChatBannedRights, InputPhoto, ReactionEmoji, User
 
 from config import ADMIN_IDS, API_HASH, API_ID, CMD_PREFIX, OWNER_ID, OWNER_USERNAME, SESSION_STRING
 from data import to_small_caps
@@ -34,6 +35,31 @@ SRAID_TASKS: dict[int, asyncio.Task] = {}
 REPLY_RAID_TARGETS: dict[tuple[int, int], int | None] = {}
 REPLY_RAID_TAGS: dict[tuple[int, int], str] = {}
 AUTO_REACT_TARGETS: dict[tuple[int, int], str] = {}
+
+
+def _target_file_for(owner_key: int) -> str:
+    return f"targets_{owner_key}.json"
+
+
+def _load_targets(owner_key: int) -> dict[str, list[str]]:
+    path = _target_file_for(owner_key)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except Exception:
+        return {}
+
+
+def _save_targets(owner_key: int, targets: dict[str, list[str]]) -> None:
+    path = _target_file_for(owner_key)
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(targets, file, indent=4)
+
+
+def _is_user_targeted_anywhere(targets: dict[str, list[str]], user_id: str) -> bool:
+    return any(user_id in user_ids for user_ids in targets.values())
 
 
 def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> str:
@@ -56,6 +82,8 @@ def _format_user_tag(user) -> str:
     if uid:
         return f"[{first}](tg://user?id={uid})"
     return first
+
+
 APPROVED_DMS: set[tuple[int, int]] = set()
 ANTISAFE_ENABLED: dict[int, bool] = {}
 AUTOREPLY_MSG: dict[int, str] = {}
@@ -106,7 +134,6 @@ def _format_uptime(seconds: float) -> str:
 
 async def _resolve_target_user(client: TelegramClient, event, arg: str | None = None):
     if arg:
-        # Check for @username or tg://user?id= anywhere in arg
         m_id = re.search(r"tg://user\?id=(\d+)", arg)
         if m_id:
             return await client.get_entity(int(m_id.group(1)))
@@ -180,12 +207,142 @@ def _parse_duration(token: str | None) -> tuple[int, ChatBannedRights]:
 def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     pfx = _prefix()
     self_holder: dict[str, int | None] = {"id": None}
+    targets = _load_targets(owner_key)
 
     async def refresh_self_id() -> int | None:
         if self_holder["id"] is None:
             me = await client.get_me()
             self_holder["id"] = me.id if me else owner_key
         return self_holder["id"]
+
+    # ==========================================
+    # Target System (.t, .r, .targets)
+    # ==========================================
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}t(?:\s+(.+))?$"))
+    async def cmd_target_add(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_group:
+            await event.reply("❌ This command can only be used in a group.")
+            return
+
+        prefix_str = CMD_PREFIX or "."
+        arg = event.pattern_match.group(1)
+        user = await _resolve_target_user(client, event, arg)
+        if not user or not isinstance(user, User):
+            await event.reply(
+                "❌ User not found.\n\n"
+                "Use:\n"
+                f"`{prefix_str}t @username`\n\n"
+                "Or reply to a user's message with:\n"
+                f"`{prefix_str}t`"
+            )
+            return
+
+        chat_id = str(event.chat_id)
+        user_id = str(user.id)
+
+        if chat_id not in targets:
+            targets[chat_id] = []
+
+        if user_id in targets[chat_id]:
+            await event.reply("⚠️ This user is already targeted.")
+            return
+
+        targets[chat_id].append(user_id)
+        _save_targets(owner_key, targets)
+
+        name = user.first_name or "Unknown User"
+        username_text = f"@{user.username}" if user.username else "No username"
+
+        await event.reply(
+            "🎯 Target Started\n\n"
+            f"User: {name}\n"
+            f"Username: {username_text}\n"
+            f"User ID: {user.id}\n\n"
+            "New messages from this user in this group and in DM will be automatically deleted."
+        )
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}r(?:\s+(.+))?$"))
+    async def cmd_target_release(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_group:
+            await event.reply("❌ This command can only be used in a group.")
+            return
+
+        prefix_str = CMD_PREFIX or "."
+        arg = event.pattern_match.group(1)
+        user = await _resolve_target_user(client, event, arg)
+        if not user or not isinstance(user, User):
+            await event.reply(
+                "❌ Target user not found.\n\n"
+                "Use:\n"
+                f"`{prefix_str}r @username`\n\n"
+                "Or reply to the user's message with:\n"
+                f"`{prefix_str}r`"
+            )
+            return
+
+        chat_id = str(event.chat_id)
+        user_id = str(user.id)
+
+        if chat_id not in targets:
+            await event.reply("⚠️ This group has no targeted users.")
+            return
+
+        if user_id not in targets[chat_id]:
+            await event.reply("⚠️ This user is not currently targeted.")
+            return
+
+        targets[chat_id].remove(user_id)
+        if not targets[chat_id]:
+            del targets[chat_id]
+
+        _save_targets(owner_key, targets)
+
+        name = user.first_name or "Unknown User"
+        username_text = f"@{user.username}" if user.username else "No username"
+
+        await event.reply(
+            "✅ Target Released\n\n"
+            f"User: {name}\n"
+            f"Username: {username_text}\n"
+            f"User ID: {user.id}\n\n"
+            "This user is no longer being targeted in this group."
+        )
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}targets(?:\s|$)"))
+    async def cmd_target_list(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_group:
+            await event.reply("❌ This command can only be used in a group.")
+            return
+
+        chat_id = str(event.chat_id)
+        if chat_id not in targets or not targets[chat_id]:
+            await event.reply("🎯 No users are currently targeted in this group.")
+            return
+
+        result = ["🎯 Current Targets\n"]
+        for user_id in targets[chat_id]:
+            try:
+                user = await client.get_entity(int(user_id))
+                username_text = f"@{user.username}" if user.username else "No username"
+                result.append(f"• {user.first_name or 'Unknown'} ({username_text}) — {user.id}")
+            except Exception:
+                result.append(f"• Unknown User — {user_id}")
+
+        await event.reply("\n".join(result))
+
+    # ==========================================
+    # Existing Userbot Commands
+    # ==========================================
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}ping(?:\s|$)"))
     async def cmd_ping(event):
@@ -521,7 +678,6 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             )
             return
 
-        # Extract emoji token (strip @username or tg://user?id=... or numeric ID if present)
         cleaned = re.sub(r"tg://user\?id=\d+", "", raw)
         tokens = [
             t
@@ -562,7 +718,6 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             )
             return
 
-        # If no specific target given, stop active auto-react in current chat
         chat_keys = [k for k in AUTO_REACT_TARGETS if k[0] == event.chat_id]
         for k in chat_keys:
             AUTO_REACT_TARGETS.pop(k, None)
@@ -1248,7 +1403,26 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not event.sender_id or event.sender_id == self_id:
             return
 
-        # Run auto-react first on every incoming message from target so it never gets blocked
+        # 1. Target Auto-Delete (GC + DM)
+        sender_str = str(event.sender_id)
+        should_delete = False
+        if event.is_group:
+            chat_str = str(event.chat_id)
+            if chat_str in targets and sender_str in targets[chat_str]:
+                should_delete = True
+        elif event.is_private:
+            if _is_user_targeted_anywhere(targets, sender_str):
+                should_delete = True
+
+        if should_delete:
+            try:
+                await event.delete()
+                logger.info("[TARGET DELETED] chat=%s user=%s msg=%s", event.chat_id, sender_str, event.id)
+                return
+            except Exception as exc:
+                logger.warning("[TARGET DELETE ERROR] chat=%s user=%s err=%s", event.chat_id, sender_str, exc)
+
+        # 2. Auto-React
         react_emoji = AUTO_REACT_TARGETS.get((event.chat_id, event.sender_id))
         if not react_emoji and event.sender_id:
             for (c_id, u_id), em in list(AUTO_REACT_TARGETS.items()):
@@ -1270,6 +1444,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             except Exception as exc:
                 logger.warning("Auto-react error for user=%s chat=%s: %s", event.sender_id, event.chat_id, exc)
 
+        # 3. Reply Raid
         rr_key = (event.chat_id, event.sender_id)
         if rr_key in REPLY_RAID_TARGETS:
             rem = REPLY_RAID_TARGETS.get(rr_key)
@@ -1293,11 +1468,13 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 REPLY_RAID_TARGETS.pop(rr_key, None)
                 REPLY_RAID_TAGS.pop(rr_key, None)
 
+        # 4. AntiSafe DM Hold
         if event.is_private and ANTISAFE_ENABLED.get(owner_key):
             if (owner_key, event.chat_id) not in APPROVED_DMS:
                 await event.reply("🛡️ AntiSafe active: Owner ke approve karne tak DMs hold par hain.")
                 return
 
+        # 5. Mention AutoReply
         ar_txt = AUTOREPLY_MSG.get(owner_key)
         if ar_txt and event.mentioned:
             await event.reply(ar_txt)
