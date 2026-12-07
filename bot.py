@@ -300,11 +300,19 @@ async def safe_edit_message(
     parse_mode: str | None = None,
 ) -> None:
     try:
-        await query.edit_message_text(
-            text=text,
-            reply_markup=reply_markup,
-            parse_mode=parse_mode,
-        )
+        message = query.message
+        if message and message.caption is not None:
+            await query.edit_message_caption(
+                caption=text,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+            )
+        else:
+            await query.edit_message_text(
+                text=text,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+            )
     except BadRequest as exc:
         if "Message is not modified" not in str(exc):
             logger.warning("Failed to edit message: %s", exc)
