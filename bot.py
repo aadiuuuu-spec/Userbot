@@ -88,76 +88,40 @@ def build_start_text(user) -> str:
     )
 
 
+COMMAND_GROUPS = {
+    "messaging": ("📨 ᴍᴇꜱꜱᴀɢɪɴɢ & ᴄᴏɴᴛᴇɴᴛ", ["spam", "tspam", "raid", "sraid", "replyraid", "craid", "broadcast"]),
+    "group": ("🛡️ ɢʀᴏᴜᴘ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ", ["tagging", "welcome", "moderation", "targeting", "approve"]),
+    "automation": ("🤖 ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ", ["autoreply", "zup"]),
+    "profile": ("👤 ᴘʀᴏꜰɪʟᴇ & ᴄᴜꜱᴛᴏᴍɪᴢᴀᴛɪᴏɴ", ["customization", "clone"]),
+    "fun": ("🎮 ꜰᴜɴ & ɢᴀᴍᴇꜱ", ["fun"]),
+    "account": ("⚙️ ᴀᴄᴄᴏᴜɴᴛ & ꜱʏꜱᴛᴇᴍ", ["general", "system", "sd"]),
+    "admin": ("🔧 ᴀᴅᴍɪɴ ᴛᴏᴏʟꜱ", ["admin"]),
+    "privacy": ("🔐 ᴘʀɪᴠᴀᴄʏ & ᴅᴍ ꜱᴀꜰᴇᴛʏ", ["antisafe"]),
+    "cleanup": ("🧹 ᴄʟᴇᴀɴᴜᴘ", ["clearall"]),
+}
+
+
 def build_commands_keyboard() -> InlineKeyboardMarkup:
-    # Telegram Bot API button styles: primary (blue), success (green), danger (red).
-    # Neutral categories intentionally keep Telegram's default style.
-    category_styles = {
-        "spam": "danger",
-        "tspam": "danger",
-        "raid": "danger",
-        "sraid": "success",
-        "replyraid": "danger",
-        "tagging": "primary",
-        "welcome": "success",
-        "moderation": "danger",
-        "targeting": "primary",
-        "fun": "success",
-        "customization": "primary",
-        "clone": "primary",
-        "general": "primary",
-        "admin": "primary",
-        "sd": "primary",
-        "broadcast": "danger",
-        "antisafe": "danger",
-        "approve": "success",
-        "craid": "danger",
-        "autoreply": "success",
-        "clearall": "danger",
-        "zup": "success",
+    styles = {
+        "messaging": "primary", "group": "success", "automation": "primary",
+        "profile": "primary", "fun": "success", "account": "primary",
+        "admin": "danger", "privacy": "success", "cleanup": "danger",
     }
-    ordered_keys = [
-        "spam", "tspam", "raid",
-        "sraid", "replyraid", "tagging",
-        "welcome", "moderation", "targeting", "fun",
-        "customization", "clone", "general",
-        "admin", "sd", "broadcast",
-        "antisafe", "approve", "craid",
-        "autoreply", "clearall", "zup",
-    ]
-    for key in CATEGORIES:
-        if key not in ordered_keys:
-            ordered_keys.append(key)
-
-    rows: list[list[InlineKeyboardButton]] = []
-    current_row: list[InlineKeyboardButton] = []
-
-    for key in ordered_keys:
-        label, _ = CATEGORIES[key]
-        current_row.append(
-            _make_btn(
-                label,
-                callback_data=f"cat:{key}",
-                style=category_styles.get(key),
-            )
-        )
-        if len(current_row) == 2:
-            rows.append(current_row)
-            current_row = []
-
-    if current_row:
-        rows.append(current_row)
-
+    rows = []
+    current = []
+    for key, (label, _) in COMMAND_GROUPS.items():
+        current.append(_make_btn(label, callback_data=f"grp:{key}", style=styles[key]))
+        if len(current) == 2:
+            rows.append(current)
+            current = []
+    if current:
+        rows.append(current)
     rows.append([
         _make_btn("◈ OWNER", callback_data="start:owner"),
-        _make_btn(
-            "✉ SUPPORT",
-            url=SUPPORT_URL if SUPPORT_URL else None,
-            callback_data=None if SUPPORT_URL else "start:support",
-        ),
+        _make_btn("✉ SUPPORT", url=SUPPORT_URL if SUPPORT_URL else None,
+                  callback_data=None if SUPPORT_URL else "start:support"),
     ])
-    rows.append([
-        _make_btn("↩️ BACK", callback_data="start:back"),
-    ])
+    rows.append([_make_btn("↩ BACK", callback_data="start:back")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -515,6 +479,34 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             query,
             text=target_text,
             reply_markup=target_kb,
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    if data.startswith("grp:"):
+        group_key = data.split(":", 1)[1]
+        group = COMMAND_GROUPS.get(group_key)
+        if not group:
+            await safe_edit_message(query, text="Category nahi mili.", reply_markup=build_commands_keyboard())
+            return
+        label, category_keys = group
+        commands = []
+        for category_key in category_keys:
+            entry = CATEGORIES.get(category_key)
+            if not entry:
+                continue
+            for line in entry[1].splitlines():
+                candidate = line.strip()
+                if candidate.startswith((".", "/")) and len(candidate) < 100:
+                    if candidate not in commands:
+                        commands.append(candidate)
+        command_lines = "
+".join(f"• <code>{html.escape(command)}</code>" for command in commands)
+        body = command_lines or "ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪʟʟ ʙᴇ ᴀᴅᴅᴇᴅ ꜱᴏᴏɴ."
+        text = f"<b>{label}</b>
+<blockquote>{body}</blockquote>"
+        await safe_edit_message(
+            query, text=text, reply_markup=build_detail_keyboard(),
             parse_mode=ParseMode.HTML,
         )
         return
