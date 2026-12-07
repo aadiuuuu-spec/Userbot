@@ -528,4 +528,28 @@ CATEGORIES = {
         ),
     ),
 
+    "system": (
+        _btn_label("⚙️", "SYSTEM & ACCOUNT"),
+        (
+            "⚙️ SYSTEM & ACCOUNT\n"
+            "━━━━━━━━━━━━━━━━━━━━\n\n"
+            ".ping — Check response latency.\n"
+            ".uptime — Show how long the userbot has been running.\n"
+            ".info <username/ID> — Display available public profile information.\n"
+            ".logout — Stop the active userbot session and remove its saved login.\n"
+            ".activeusers — Show saved/active account sessions.\n"
+            ".sd — Save the replied-to message or media to Saved Messages.\n\n"
+            "SUDO ACCESS\n"
+            ".addsudo <user> — Grant sudo command access.\n"
+            ".rmsudo <user> — Revoke sudo command access.\n\n"
+            "TASK CONTROLS\n"
+            ".stopspam [id] — Stop running message tasks.\n"
+            ".stopraid [id] — Stop running content tasks.\n"
+            ".stopsraid — Stop the active shayari sequence.\n"
+            ".dclone — Restore the previously saved profile backup.\n\n"
+            "Use account and access controls only on accounts you own or administer.\n"
+            "━━━━━━━━━━━━━━━━━━━━"
+        ),
+    ),
+
 }
