@@ -16,7 +16,7 @@ from telegram.ext import (
     filters,
 )
 
-from config import ADMIN_IDS, API_HASH, API_ID, BOT_TOKEN, OWNER_ID, OWNER_URL, OWNER_USERNAME, SUPPORT_URL
+from config import ADMIN_IDS, API_HASH, API_ID, BOT_TOKEN, OWNER_ID, SUPPORT_URL
 from data import CATEGORIES, to_small_caps
 from shayari_store import POOLS, ShayariStore
 from userbot import start_session_for_user, stop_session_for_user
@@ -67,9 +67,8 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
         ],
         [
             _make_btn(
-                "🔴 OWNER",
-                url=OWNER_URL if OWNER_URL else None,
-                callback_data=None if OWNER_URL else "start:owner",
+                "🔒 OWNER",
+                callback_data="start:owner",
                 style="danger",
             ),
             _make_btn(
@@ -93,24 +92,27 @@ def build_start_text(user) -> str:
     title = html.escape(to_small_caps("AADI USERBOT"))
     subtitle = html.escape(to_small_caps("PERSONAL TELEGRAM CONTROL CENTRE"))
     return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
+        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
         f"       <b>✦ {title} ✦</b>\n"
         f"   <i>{subtitle}</i>\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        "▌ <b>ACCOUNT OVERVIEW</b>\n"
-        f"   <b>USER</b>  <code>{name}</code>\n"
-        f"   <b>USER ID</b>  <code>{user_id}</code>\n"
-        "   <b>CONTROL BOT</b>  <code>ONLINE</code>\n\n"
-        "▌ <b>FEATURES</b>\n"
-        "   ◈ Account login & session control\n"
-        "   ◈ Group moderation & management\n"
-        "   ◈ Shayari, replies & content pools\n"
-        "   ◈ Automation & personal utilities\n"
-        "   ◈ Fun tools, profile & admin controls\n\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"<i>{html.escape(to_small_caps('Select a section below to explore'))}</i>"
+        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
+        "▌ <b>WELCOME</b>\n"
+        "Your personal Telegram toolkit — organised,\n"
+        "secure and ready to use.\n\n"
+        "▌ <b>ACCOUNT DETAILS</b>\n"
+        f"   ◈ <b>USER</b>  <code>{name}</code>\n"
+        f"   ◈ <b>USER ID</b>  <code>{user_id}</code>\n"
+        "   ◈ <b>BOT STATUS</b>  <code>ONLINE</code>\n\n"
+        "▌ <b>CORE FEATURES</b>\n"
+        "   ◈ Account & session management\n"
+        "   ◈ Group tools and moderation\n"
+        "   ◈ Shayari, replies and content tools\n"
+        "   ◈ Personal utilities and automation\n"
+        "   ◈ Profile tools and command library\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>{html.escape(to_small_caps('Developed and maintained by Aadi'))}</i>\n"
+        f"<i>{html.escape(to_small_caps('Choose an option below to continue'))}</i>"
     )
-
 
 def build_commands_keyboard() -> InlineKeyboardMarkup:
     ordered_keys = [
@@ -141,9 +143,8 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
     rows.append([
         _make_btn(
-            "🔴 OWNER",
-            url=OWNER_URL if OWNER_URL.startswith("http") else None,
-            callback_data=None if OWNER_URL.startswith("http") else "start:owner",
+            "🔒 OWNER",
+            callback_data="start:owner",
         ),
         _make_btn(
             "🔴 SUPPORT GC",
@@ -541,9 +542,13 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     if data == "start:owner":
         text = (
-            "<b>👑 OWNER INFO</b>\n\n"
-            f"👤 <b>Owner:</b> @{html.escape(OWNER_USERNAME)}\n"
-            "🤖 <b>Bot:</b> Aadi Userbot"
+            "╭━━━━━━━━━━━━━━━━━━━━━━╮\n"
+            "       <b>🔒 OWNER DETAILS</b>\n"
+            "╰━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
+            "<b>OWNER WAS HIDDEN</b>\n"
+            "Personal identity and contact details are kept private.\n\n"
+            "🤖 <b>Project:</b> Aadi Userbot\n"
+            "🛡️ <b>Privacy:</b> Protected"
         )
         await safe_edit_message(query, text=text, reply_markup=build_detail_keyboard(), parse_mode=ParseMode.HTML)
         return
