@@ -57,53 +57,36 @@ async def _cleanup_pending_client(tg_user_id: int) -> None:
 
 
 def build_start_keyboard() -> InlineKeyboardMarkup:
-    rows = [
-        [_make_btn("⌘  COMMAND CENTER", callback_data="start:commands", style="success")],
+    return InlineKeyboardMarkup([
+        [_make_btn("⌘  ᴄᴏᴍᴍᴀɴᴅꜱ", callback_data="start:commands", style="primary")],
         [
-            _make_btn("↗  CONNECT ACCOUNT", callback_data="start:login", style="primary"),
-            _make_btn("⇥  DISCONNECT", callback_data="start:logout", style="danger"),
+            _make_btn("↗  ʟᴏɢɪɴ", callback_data="start:login", style="success"),
+            _make_btn("⇥  ʟᴏɢᴏᴜᴛ", callback_data="start:logout", style="danger"),
         ],
         [
-            _make_btn("◈  OWNER", callback_data="start:owner"),
+            _make_btn("◈  ᴏᴡɴᴇʀ", callback_data="start:owner"),
             _make_btn(
-                "✉  SUPPORT",
+                "✉  ꜱᴜᴘᴘᴏʀᴛ",
                 url=SUPPORT_URL if SUPPORT_URL else None,
                 callback_data=None if SUPPORT_URL else "start:support",
             ),
         ],
-    ]
-    return InlineKeyboardMarkup(rows)
+    ])
 
 
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
-    user_id = user.id if user else 0
-    title = html.escape(to_small_caps("AADI USERBOT"))
-    subtitle = html.escape(to_small_caps("PERSONAL CONTROL SUITE"))
     return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-        f"       <b>◆ {title} ◆</b>\n"
-        f"       <i>{subtitle}</i>\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        "┏  <b>OVERVIEW</b>\n"
-        "┃ Your Telegram workspace, simplified.\n"
-        "┃ Manage your connected account and tools\n"
-        "┗ from one clean control panel.\n\n"
-        "┏  <b>ACCOUNT PROFILE</b>\n"
-        f"┃  <b>Name</b>       <code>{name}</code>\n"
-        f"┃  <b>User ID</b>    <code>{user_id}</code>\n"
-        "┃  <b>Bot status</b> <code>● ONLINE</code>\n"
-        "┗  <b>Access</b>     <code>PERSONAL</code>\n\n"
-        "┏  <b>WORKSPACE MODULES</b>\n"
-        "┃  ◈ Account & session management\n"
-        "┃  ◈ Group administration & utilities\n"
-        "┃  ◈ Shayari, replies & content tools\n"
-        "┃  ◈ Automation & profile controls\n"
-        "┗  ◈ Detailed command documentation\n\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"<i>{html.escape(to_small_caps('Designed and maintained by Aadi'))}</i>\n"
-        "<i>Select a module below to get started.</i>"
+        "<b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\n"
+        "<blockquote>"
+        "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ\n"
+        "⚡ ᴀᴄᴄᴏᴜɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
+        "✦ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴛᴏᴏʟꜱ"
+        "</blockquote>"
+        f"<i>ᴡᴇʟᴄᴏᴍᴇ, {name}.</i>\n"
+        "<i>ᴄʜᴏᴏꜱᴇ ᴀɴ ᴏᴘᴛɪᴏɴ ʙᴇʟᴏᴡ.</i>"
     )
+
 
 def build_commands_keyboard() -> InlineKeyboardMarkup:
     ordered_keys = [
@@ -147,22 +130,12 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 
 def build_commands_text() -> str:
-    header = to_small_caps("COMMAND LIBRARY")
-    sub = to_small_caps("SELECT A CATEGORY TO VIEW DETAILS")
     return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-        f"       <b>⌘ {html.escape(header)}</b>\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n"
-        f"<i>{html.escape(sub)}</i>\n\n"
-        "<b>DOCUMENTATION</b>\n"
-        "Choose a module to view its available commands,\n"
-        "syntax, usage notes and examples.\n\n"
-        "<b>QUICK GUIDE</b>\n"
-        "◈ Select any category below\n"
-        "◈ Read the command format before using it\n"
-        "◈ Use tools only in chats where you have permission\n\n"
-        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        "<i>AADI USERBOT  •  COMMAND REFERENCE</i>"
+        "<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ᴄᴇɴᴛʀᴇ</b>\n"
+        "<blockquote>"
+        "ᴄʜᴏᴏꜱᴇ ᴀ ᴄᴀᴛᴇɢᴏʀʏ ᴛᴏ ᴠɪᴇᴡ ᴄᴏᴍᴍᴀɴᴅꜱ.\n"
+        "ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪᴛʜ ᴘᴇʀᴍɪꜱꜱɪᴏɴ."
+        "</blockquote>"
     )
 
 
@@ -180,24 +153,16 @@ def build_detail_keyboard() -> InlineKeyboardMarkup:
 
 
 def build_admin_text() -> str:
-    title = to_small_caps("ADMIN PANEL · POOL MANAGER")
     stats_lines = [
-        f"• <code>{html.escape(label)}</code>: <code>{store.count_items(pool_key)}</code>"
+        f"• <b>{html.escape(label)}</b>  <code>{store.count_items(pool_key)}</code>"
         for pool_key, label in POOLS.items()
     ]
     return (
-        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-        f"       <b>⚙ {html.escape(title)}</b>\n"
-        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        "<b>CONTENT DATABASE</b>\n"
-        "Manage saved text pools from this panel.\n\n"
-        "<b>POOL STATISTICS</b>\n"
+        "<b>⚙ ᴀᴅᴍɪɴ ᴘᴀɴᴇʟ</b>\n"
+        "<blockquote>ᴄᴏɴᴛᴇɴᴛ ᴘᴏᴏʟꜱ  •  ꜱᴛᴀᴛɪꜱᴛɪᴄꜱ\n"
         + "\n".join(stats_lines)
-        + "\n\n<b>AVAILABLE ACTIONS</b>\n"
-        "◈ Add new entries to a pool\n"
-        "◈ Review the latest saved entries\n"
-        "◈ Delete an entry by its ID\n\n"
-        "<i>Restricted panel • Authorised owner only</i>"
+        + "</blockquote>"
+        "<i>ʀᴇꜱᴛʀɪᴄᴛᴇᴅ ᴏᴡɴᴇʀ ᴀᴄᴄᴇꜱꜱ</i>"
     )
 
 
@@ -544,30 +509,19 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     if data == "start:owner":
         text = (
-            "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-            "          <b>◈ OWNER PROFILE</b>\n"
-            "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-            "<b>OWNER WAS HIDDEN</b>\n"
-            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            "The owner's personal identity and direct\n"
-            "contact details are intentionally private.\n\n"
-            "<b>PROJECT INFORMATION</b>\n"
-            "◈ Project  <code>Aadi Userbot</code>\n"
-            "◈ Privacy  <code>Protected</code>\n"
-            "◈ Access   <code>Restricted</code>\n\n"
-            "<i>Thank you for respecting the owner's privacy.</i>"
+            "<b>◈ ᴏᴡɴᴇʀ</b>\n"
+            "<blockquote>ᴏᴡɴᴇʀ ᴡᴀꜱ ʜɪᴅᴅᴇɴ\n"
+            "ᴘᴇʀꜱᴏɴᴀʟ ᴅᴇᴛᴀɪʟꜱ ᴀʀᴇ ᴘʀɪᴠᴀᴛᴇ.</blockquote>"
         )
         await safe_edit_message(query, text=text, reply_markup=build_detail_keyboard(), parse_mode=ParseMode.HTML)
         return
 
     if data == "start:support":
         text = (
-            "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-            "             <b>✉ SUPPORT DESK</b>\n"
-            "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-            "Need help with setup or command usage?\n"
-            "Use the support group to get assistance.\n\n"
-            + ("<i>Support link is not configured yet.</i>" if not SUPPORT_URL else "<i>Use the Support button to open the group.</i>")
+            "<b>✉ ꜱᴜᴘᴘᴏʀᴛ</b>\n"
+            "<blockquote>ꜱᴇᴛᴜᴘ ʏᴀ ᴄᴏᴍᴍᴀɴᴅ ʜᴇʟᴘ ᴄʜᴀʜɪʏᴇ?\n"
+            + ("ꜱᴜᴘᴘᴏʀᴛ ʟɪɴᴋ ɴᴏᴛ ꜱᴇᴛ." if not SUPPORT_URL else "ᴛᴀᴘ ꜱᴜᴘᴘᴏʀᴛ ᴛᴏ ᴏᴘᴇɴ ɢʀᴏᴜᴘ.")
+            + "</blockquote>"
         )
         await safe_edit_message(query, text=text, reply_markup=build_detail_keyboard(), parse_mode=ParseMode.HTML)
         return
@@ -577,17 +531,11 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await _cleanup_pending_client(user.id)
             PENDING_LOGIN_STATE[user.id] = {"step": "await_phone"}
         text = (
-            "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-            "          <b>↗ ACCOUNT CONNECTION</b>\n"
-            "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-            "<b>STEP 01  •  PHONE NUMBER</b>\n"
-            "Send your number with the country code.\n"
-            "Example: <code>+91XXXXXXXXXX</code>\n\n"
-            "<b>STEP 02  •  VERIFICATION</b>\n"
-            "Enter the Telegram login code when prompted.\n"
-            "If enabled, your 2-step verification password\n"
-            "will be requested in the next step.\n\n"
-            "<i>Never share your OTP or 2FA password with anyone.</i>"
+            "<b>↗ ᴀᴄᴄᴏᴜɴᴛ ʟᴏɢɪɴ</b>\n"
+            "<blockquote>1. ᴘʜᴏɴᴇ ɴᴜᴍʙᴇʀ  •  <code>+91XXXXXXXXXX</code>\n"
+            "2. ᴛᴇʟᴇɢʀᴀᴍ ᴏᴛᴘ\n"
+            "3. 2ꜰᴀ ᴘᴀꜱꜱᴡᴏʀᴅ (ɪꜰ ᴇɴᴀʙʟᴇᴅ)</blockquote>"
+            "<i>ɴᴇᴠᴇʀ ꜱʜᴀʀᴇ ʏᴏᴜʀ ᴏᴛᴘ ᴏʀ 2ꜰᴀ ᴘᴀꜱꜱᴡᴏʀᴅ.</i>"
         )
         await safe_edit_message(query, text=text, reply_markup=build_detail_keyboard(), parse_mode=ParseMode.HTML)
         return
@@ -599,11 +547,8 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await safe_edit_message(
             query,
             text=(
-                "╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
-                "            <b>⇥ ACCOUNT DISCONNECTED</b>\n"
-                "╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
-                f"{msg}\n\n"
-                "<i>You can connect your account again at any time.</i>"
+                "<b>⇥ ᴀᴄᴄᴏᴜɴᴛ ᴅɪꜱᴄᴏɴɴᴇᴄᴛᴇᴅ</b>\n"
+                "<blockquote>ꜱᴇꜱꜱɪᴏɴ ꜱᴛᴏᴘᴘᴇᴅ ᴀɴᴅ ʀᴇᴍᴏᴠᴇᴅ.</blockquote>"
             ),
             reply_markup=build_detail_keyboard(),
             parse_mode=ParseMode.HTML,
