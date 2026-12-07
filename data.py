@@ -507,4 +507,25 @@ CATEGORIES = {
             "↩️ Categories par wapas jaane ke liye Back button dabayein."
         ),
     ),
+    "targeting": (
+        _btn_label("🎯", "TARGET & REACTION TOOLS"),
+        (
+            "🎯 TARGET & REACTION TOOLS\n"
+            "━━━━━━━━━━━━━━━━━━━━\n\n"
+            "1. Command\n"
+            ".t <user>\n\n"
+            "Purpose: Add a user to the target list for the current group.\n"
+            "Example: Reply to a message and send .t\n\n"
+            "2. Command\n"
+            ".r <user>\n\n"
+            "Purpose: Remove a user from the current group's target list.\n"
+            "Example: Reply to the user and send .r\n\n"
+            "3. Command\n"
+            ".targets\n\n"
+            "Purpose: Show the users currently listed for this group.\n\n"
+            "Use targeting and reaction features only for legitimate moderation or consent-based group workflows.\n"
+            "━━━━━━━━━━━━━━━━━━━━"
+        ),
+    ),
+
 }
