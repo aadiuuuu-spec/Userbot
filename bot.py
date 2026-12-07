@@ -89,6 +89,32 @@ def build_start_text(user) -> str:
 
 
 def build_commands_keyboard() -> InlineKeyboardMarkup:
+    # Telegram Bot API button styles: primary (blue), success (green), danger (red).
+    # Neutral categories intentionally keep Telegram's default style.
+    category_styles = {
+        "spam": "danger",
+        "tspam": "danger",
+        "raid": "danger",
+        "sraid": "success",
+        "replyraid": "danger",
+        "tagging": "primary",
+        "welcome": "success",
+        "moderation": "danger",
+        "targeting": "primary",
+        "fun": "success",
+        "customization": "primary",
+        "clone": "primary",
+        "general": "primary",
+        "admin": "primary",
+        "sd": "primary",
+        "broadcast": "danger",
+        "antisafe": "danger",
+        "approve": "success",
+        "craid": "danger",
+        "autoreply": "success",
+        "clearall": "danger",
+        "zup": "success",
+    }
     ordered_keys = [
         "spam", "tspam", "raid",
         "sraid", "replyraid", "tagging",
@@ -107,7 +133,13 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
     for key in ordered_keys:
         label, _ = CATEGORIES[key]
-        current_row.append(_make_btn(label, callback_data=f"cat:{key}"))
+        current_row.append(
+            _make_btn(
+                label,
+                callback_data=f"cat:{key}",
+                style=category_styles.get(key),
+            )
+        )
         if len(current_row) == 2:
             rows.append(current_row)
             current_row = []
