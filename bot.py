@@ -606,7 +606,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         count = len(entries)
         heading = html.escape(group[0])
         text = (
-            f"<b>{heading}</b>\\n"
+            f"<b>{heading}</b>\n"
             f"<i>{count} commands · Select one to view syntax and usage.</i>"
         )
         await safe_edit_message(
@@ -631,7 +631,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             query,
             text=detail_text,
             reply_markup=build_command_detail_keyboard(back_data),
-            parse_mode=None,
+            parse_mode=ParseMode.HTML,
         )
         return
 
