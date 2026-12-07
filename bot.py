@@ -533,7 +533,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         _, detail_text = entry
         await safe_edit_message(
             query,
-            text=f"✦ <b>{html.escape(to_small_caps(entry[0].replace('📨 ', '').replace('🎯 ', '').replace('✦ ', '')))}</b> ✦\n\n{detail_text}",
+            text=f"✦ {to_small_caps(entry[0].replace('📨 ', '').replace('🎯 ', '').replace('✦ ', ''))} ✦\n\n{detail_text}",
             reply_markup=build_detail_keyboard(),
             parse_mode=None,
         )
