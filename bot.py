@@ -500,17 +500,14 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
                 if candidate.startswith((".", "/")) and len(candidate) < 100:
                     if candidate not in commands:
                         commands.append(candidate)
-        command_lines = "
-".join(f"• <code>{html.escape(command)}</code>" for command in commands)
+        command_lines = "\\n".join(f"• <code>{html.escape(command)}</code>" for command in commands)
         body = command_lines or "ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪʟʟ ʙᴇ ᴀᴅᴅᴇᴅ ꜱᴏᴏɴ."
-        text = f"<b>{label}</b>
-<blockquote>{body}</blockquote>"
+        text = f"<b>{label}</b>\\n<blockquote>{body}</blockquote>"
         await safe_edit_message(
             query, text=text, reply_markup=build_detail_keyboard(),
             parse_mode=ParseMode.HTML,
         )
         return
-
     if data.startswith("cat:"):
         cat_key = data.split(":", 1)[1]
         entry = CATEGORIES.get(cat_key)
