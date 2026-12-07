@@ -60,7 +60,7 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
     rows = [
         [
             _make_btn(
-                "🟢 COMMANDS",
+                "✦ EXPLORE COMMANDS",
                 callback_data="start:commands",
                 style="success",
             )
@@ -90,21 +90,25 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "User") if user else "User"
     user_id = user.id if user else 0
+    title = html.escape(to_small_caps("AADI USERBOT"))
+    subtitle = html.escape(to_small_caps("PERSONAL TELEGRAM CONTROL CENTRE"))
     return (
-        "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-        "       <b>⚜️ AADI USERBOT ⚜️</b>\n"
-        "       <i>YOUR PERSONAL FUN HUB</i>\n"
-        "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        "🎮 <b>FUN & MINI GAMES</b>\n"
-        "<code>.joke  .flip  .roll  .rps  .calc</code>\n\n"
-        "🌹 <b>SHAYARI & POOLS</b>\n"
-        "<code>.rd  .replyrd  .srd  .sreplyrd</code>\n\n"
-        "👤 <b>PROFILE & TOOLS</b>\n"
-        "<code>.clone  .dclone  .antisafe  .zup</code>\n\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        f"👤 <b>{name}</b>\n"
-        f"🆔 <code>{user_id}</code>\n"
-        "⚡ <b>STATUS:</b> <code>READY</code>"
+        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
+        f"       <b>✦ {title} ✦</b>\n"
+        f"   <i>{subtitle}</i>\n"
+        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n\n"
+        "▌ <b>ACCOUNT OVERVIEW</b>\n"
+        f"   <b>USER</b>  <code>{name}</code>\n"
+        f"   <b>USER ID</b>  <code>{user_id}</code>\n"
+        "   <b>CONTROL BOT</b>  <code>ONLINE</code>\n\n"
+        "▌ <b>FEATURES</b>\n"
+        "   ◈ Account login & session control\n"
+        "   ◈ Group moderation & management\n"
+        "   ◈ Shayari, replies & content pools\n"
+        "   ◈ Automation & personal utilities\n"
+        "   ◈ Fun tools, profile & admin controls\n\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>{html.escape(to_small_caps('Select a section below to explore'))}</i>"
     )
 
 
@@ -112,7 +116,7 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
     ordered_keys = [
         "spam", "tspam", "raid",
         "sraid", "replyraid", "tagging",
-        "welcome", "moderation", "fun",
+        "welcome", "moderation", "targeting", "fun",
         "customization", "clone", "general",
         "admin", "sd", "broadcast",
         "antisafe", "approve", "craid",
@@ -155,9 +159,16 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 
 def build_commands_text() -> str:
-    header = to_small_caps("ADITYA (@II_YUTA_II) · COMMAND MENU")
-    sub = to_small_caps("KISI BHI BUTTON PAR CLICK KARKE FUNCTIONS DEKHEIN:")
-    return f"🖤 <b>{html.escape(header)}</b>\n<b>{html.escape(sub)}</b>"
+    header = to_small_caps("COMMAND LIBRARY")
+    sub = to_small_caps("SELECT A CATEGORY TO VIEW DETAILS")
+    return (
+        "╭━━━━━━━━━━━━━━━━━━━━━━━━━━╮\n"
+        f"      <b>✦ {html.escape(header)} ✦</b>\n"
+        "╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯\n"
+        f"<i>{html.escape(sub)}</i>\n\n"
+        "Each section includes command syntax, purpose and examples.\n"
+        "Use commands only where you have permission."
+    )
 
 
 def build_detail_keyboard() -> InlineKeyboardMarkup:
@@ -522,7 +533,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         _, detail_text = entry
         await safe_edit_message(
             query,
-            text=detail_text,
+            text=f"✦ <b>{html.escape(to_small_caps(entry[0].replace('📨 ', '').replace('🎯 ', '').replace('✦ ', '')))}</b> ✦\n\n{detail_text}",
             reply_markup=build_detail_keyboard(),
             parse_mode=None,
         )
