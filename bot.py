@@ -1,5 +1,6 @@
 import html
 import logging
+import re
 
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
@@ -135,43 +136,113 @@ def build_commands_text() -> str:
     )
 
 
-def build_group_pages(group_key: str) -> list[str]:
+def extract_command_entries(category_key: str) -> list[dict[str, str]]:
+    entry = CATEGORIES.get(category_key)
+    if not entry:
+        return []
+    source = entry[1].strip()
+    entries: list[dict[str, str]] = []
+
+    # Standard command cards used by most categories.
+    pattern = re.compile(
+        r"(?:^|\n)\s*\d+\.\s*Command\s*\n"
+        r"([./][^\n]+)\s*\n\s*\n"
+        r"(?:📝\s*Explanation|Purpose)\s*\n?"
+        r"(.*?)"
+        r"(?:\n\s*\n(?:💡\s*Example|Example)\s*\n?(.*?))?"
+        r"(?=\n\s*\n\d+\.\s*Command|\n\s*\n↩️|\Z)",
+        re.S,
+    )
+    for match in pattern.finditer(source):
+        command, explanation, example = match.groups()
+        entries.append({
+            "command": command.strip(),
+            "explanation": explanation.strip(),
+            "example": (example or "").strip(),
+        })
+
+    # Compact command reference sections (e.g. SYSTEM & ACCOUNT).
+    if not entries:
+        for line in source.splitlines():
+            line = line.strip()
+            match = re.match(r"([./][^\s—]+(?:\s+<[^>]+>)?)\s+—\s+(.+)", line)
+            if match:
+                entries.append({
+                    "command": match.group(1).strip(),
+                    "explanation": match.group(2).strip(),
+                    "example": "",
+                })
+
+    # De-duplicate commands while preserving their original order.
+    unique: list[dict[str, str]] = []
+    seen = set()
+    for item in entries:
+        key = item["command"].lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
+def build_group_entries(group_key: str) -> list[tuple[str, int, dict[str, str]]]:
     group = COMMAND_GROUPS.get(group_key)
     if not group:
-        return ["Category nahi mili."]
-    label, category_keys = group
-    pages = []
-    current = f"{label}\n\n"
-    for category_key in category_keys:
-        entry = CATEGORIES.get(category_key)
-        if not entry:
-            continue
-        detail = entry[1].strip()
-        detail = detail.replace("\n↩️ Categories par wapas jaane ke liye Back button dabayein.", "")
-        detail = detail.replace("━━━━━━━━━━━━━━━━━━━━\n\n", "")
-        section = f"{entry[0]}\n{detail}\n\n"
-        if len(current) + len(section) > 3600 and current.strip():
-            pages.append(current.rstrip())
-            current = f"{label}\n(continued)\n\n"
-        current += section
-    if current.strip():
-        pages.append(current.rstrip())
-    return pages or [f"{label}\n\nNo commands listed yet."]
+        return []
+    result = []
+    for category_key in group[1]:
+        for index, item in enumerate(extract_command_entries(category_key)):
+            result.append((category_key, index, item))
+    return result
 
 
-def build_group_keyboard(group_key: str, page: int, total: int) -> InlineKeyboardMarkup:
-    navigation = []
-    if page > 0:
-        navigation.append(_make_btn("‹ PREVIOUS", callback_data=f"grp:{group_key}:{page - 1}"))
-    if page + 1 < total:
-        navigation.append(_make_btn("NEXT ›", callback_data=f"grp:{group_key}:{page + 1}", style="primary"))
-    rows = [navigation] if navigation else []
+def build_group_keyboard(group_key: str) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    current: list[InlineKeyboardButton] = []
+    for category_key, index, item in build_group_entries(group_key):
+        label = item["command"]
+        if len(label) > 32:
+            label = label[:29] + "..."
+        current.append(_make_btn(label, callback_data=f"cmdinfo:{category_key}:{index}"))
+        if len(current) == 2:
+            rows.append(current)
+            current = []
+    if current:
+        rows.append(current)
+    if not rows:
+        rows.append([_make_btn("No commands listed", callback_data="noop")])
     rows.append([
         _make_btn("↩ ALL CATEGORIES", callback_data="cmd:back"),
         _make_btn("✉ SUPPORT", url=SUPPORT_URL if SUPPORT_URL else None,
                   callback_data=None if SUPPORT_URL else "start:support"),
     ])
     return InlineKeyboardMarkup(rows)
+
+
+def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
+    entry = CATEGORIES.get(category_key)
+    commands = extract_command_entries(category_key)
+    if not entry or index < 0 or index >= len(commands):
+        return "Command not found.", "cmd:back"
+    item = commands[index]
+    text = (
+        f"✦ {item['command']} ✦\n\n"
+        f"📝 EXPLANATION\n{item['explanation']}"
+    )
+    if item["example"]:
+        text += f"\n\n💡 EXAMPLE\n{item['example']}"
+    text += "\n\nUse this command only where you have permission."
+    group_key = next(
+        (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
+        "",
+    )
+    return text, f"grp:{group_key}" if group_key else "cmd:back"
+
+
+def build_command_detail_keyboard(back_data: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [_make_btn("↩ BACK TO COMMANDS", callback_data=back_data)],
+        [_make_btn("⌂ ALL CATEGORIES", callback_data="cmd:back")],
+    ])
 
 
 def build_detail_keyboard() -> InlineKeyboardMarkup:
@@ -523,18 +594,37 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
 
     if data.startswith("grp:"):
-        parts = data.split(":")
-        group_key = parts[1] if len(parts) > 1 else ""
-        try:
-            page_index = int(parts[2]) if len(parts) > 2 else 0
-        except ValueError:
-            page_index = 0
-        pages = build_group_pages(group_key)
-        page_index = max(0, min(page_index, len(pages) - 1))
+        group_key = data.split(":", 1)[1]
+        group = COMMAND_GROUPS.get(group_key)
+        if not group:
+            await safe_edit_message(query, text="Category nahi mili.", reply_markup=build_commands_keyboard())
+            return
+        entries = build_group_entries(group_key)
+        lines = [f"{group[0]}", "", "ᴛᴀᴘ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ᴅᴇᴛᴀɪʟꜱ."]
+        for _, _, item in entries:
+            lines.append(f"• {item['command']}")
         await safe_edit_message(
             query,
-            text=pages[page_index],
-            reply_markup=build_group_keyboard(group_key, page_index, len(pages)),
+            text="\n".join(lines),
+            reply_markup=build_group_keyboard(group_key),
+            parse_mode=None,
+        )
+        return
+
+    if data.startswith("cmdinfo:"):
+        parts = data.split(":")
+        if len(parts) != 3:
+            return
+        category_key = parts[1]
+        try:
+            command_index = int(parts[2])
+        except ValueError:
+            return
+        detail_text, back_data = build_command_detail(category_key, command_index)
+        await safe_edit_message(
+            query,
+            text=detail_text,
+            reply_markup=build_command_detail_keyboard(back_data),
             parse_mode=None,
         )
         return
