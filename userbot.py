@@ -63,11 +63,17 @@ def _is_user_targeted_anywhere(targets: dict[str, list[str]], user_id: str) -> b
 
 
 def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> str:
-    lines = [f"> ◈ **{title.upper()}** ◈"]
-    for k, v in rows:
-        lines.append(f"> • **{k}:** {v}")
+    heading = to_small_caps(title.strip().upper())
+    lines = [
+        "> ╭━━━━━━━━━━━━━━━━━━━━╮",
+        f"> ✦ **{heading}**",
+        "> ├────────────────────",
+    ]
+    for key, value in rows:
+        lines.append(f"> ◈ **{to_small_caps(key.strip().upper())}:** {value}")
     if footer:
-        lines.append(f"> • {footer}")
+        lines.extend(["> ├────────────────────", f"> {footer}"])
+    lines.append("> ╰━━━━━━━━━━━━━━━━━━━━╯")
     return "\n".join(lines)
 
 
@@ -431,7 +437,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_spam())
         ACTIVE_TASKS["spam"].append(task)
-        await event.reply(f"📨 Spam started (`{count}` msgs).")
+        await event.reply(_box("Task Started", [("Mode", "Message delivery"), ("Count", f"`{count}`"), ("Reminder", "Use only with consent; avoid unsolicited bulk messages.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}tspam(?:\s+(.+))?$"))
     async def cmd_tspam(event):
@@ -474,7 +480,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_tspam())
         ACTIVE_TASKS["spam"].append(task)
-        await event.reply(f"⏲️ Timed spam started (`{count}` msgs, `{delay}s` delay).")
+        await event.reply(_box("Scheduled Task", [("Count", f"`{count}`"), ("Interval", f"`{delay}s`"), ("Reminder", "Use only for opt-in notifications.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopspam(?:\s+(.+))?$"))
     async def cmd_stopspam(event):
@@ -547,7 +553,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_raid())
         ACTIVE_TASKS["raid"].append(task)
-        await event.reply(f"💥 Raid started (`{count}` lines).")
+        await event.reply(_box("Content Sequence", [("Count", f"`{count}`"), ("Source", "Configured text pool"), ("Reminder", "Do not target or disrupt other users.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopraid(?:\s+(.+))?$"))
     async def cmd_stopraid(event):
@@ -596,7 +602,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 pass
 
         SRAID_TASKS[chat_id] = asyncio.create_task(_run_sraid())
-        await event.reply(f"💌 Shayari raid started (`{count}`).")
+        await event.reply(_box("Shayari Sequence", [("Count", f"`{count}`"), ("Source", "Shayari pool")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopsraid(?:\s|$)"))
     async def cmd_stopsraid(event):
@@ -818,7 +824,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             await event.reply("Usage: `.setwlcm <message>`")
             return
         WELCOME_MSG[event.chat_id] = msg
-        await event.reply("🎉 Welcome message set.")
+        await event.reply(_box("Welcome Settings", [("Status", "Enabled"), ("Scope", "Current group")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopwlcm(?:\s|$)"))
     async def cmd_stopwlcm(event):
@@ -826,7 +832,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         WELCOME_MSG.pop(event.chat_id, None)
-        await event.reply("🔕 Welcome message disabled.")
+        await event.reply(_box("Welcome Settings", [("Status", "Disabled")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}wlcmmssg(?:\s|$)"))
     async def cmd_wlcmmssg(event):
@@ -1360,7 +1366,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             await event.reply("Usage: `.autoreply <message>`")
             return
         AUTOREPLY_MSG[owner_key] = msg
-        await event.reply("🤖 AutoReply enabled.")
+        await event.reply(_box("AutoReply", [("Status", "Enabled"), ("Trigger", "When you are mentioned")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}dautoreply(?:\s|$)"))
     async def cmd_autoreply_off(event):
@@ -1368,7 +1374,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         AUTOREPLY_MSG.pop(owner_key, None)
-        await event.reply("🔕 AutoReply disabled.")
+        await event.reply(_box("AutoReply", [("Status", "Disabled")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}clearall(?:\s+(confirm))?$"))
     async def cmd_clearall(event):
