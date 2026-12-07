@@ -64,16 +64,11 @@ def _is_user_targeted_anywhere(targets: dict[str, list[str]], user_id: str) -> b
 
 def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> str:
     heading = to_small_caps(title.strip().upper())
-    lines = [
-        "> ╭━━━━━━━━━━━━━━━━━━━━╮",
-        f"> ✦ **{heading}**",
-        "> ├────────────────────",
-    ]
+    lines = [f"**✦ {heading}**", ""]
     for key, value in rows:
-        lines.append(f"> ◈ **{to_small_caps(key.strip().upper())}:** {value}")
+        lines.append(f"• **{to_small_caps(key.strip().upper())}**  {value}")
     if footer:
-        lines.extend(["> ├────────────────────", f"> {footer}"])
-    lines.append("> ╰━━━━━━━━━━━━━━━━━━━━╯")
+        lines.extend(["", footer])
     return "\n".join(lines)
 
 
