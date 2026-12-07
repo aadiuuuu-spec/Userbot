@@ -141,22 +141,22 @@ def build_group_pages(group_key: str) -> list[str]:
         return ["Category nahi mili."]
     label, category_keys = group
     pages = []
-    current = f"{label}\\n\\n"
+    current = f"{label}\n\n"
     for category_key in category_keys:
         entry = CATEGORIES.get(category_key)
         if not entry:
             continue
         detail = entry[1].strip()
-        detail = detail.replace("\\n↩️ Categories par wapas jaane ke liye Back button dabayein.", "")
-        detail = detail.replace("━━━━━━━━━━━━━━━━━━━━\\n\\n", "")
-        section = f"{entry[0]}\\n{detail}\\n\\n"
+        detail = detail.replace("\n↩️ Categories par wapas jaane ke liye Back button dabayein.", "")
+        detail = detail.replace("━━━━━━━━━━━━━━━━━━━━\n\n", "")
+        section = f"{entry[0]}\n{detail}\n\n"
         if len(current) + len(section) > 3600 and current.strip():
             pages.append(current.rstrip())
-            current = f"{label}\\n(continued)\\n\\n"
+            current = f"{label}\n(continued)\n\n"
         current += section
     if current.strip():
         pages.append(current.rstrip())
-    return pages or [f"{label}\\n\\nNo commands listed yet."]
+    return pages or [f"{label}\n\nNo commands listed yet."]
 
 
 def build_group_keyboard(group_key: str, page: int, total: int) -> InlineKeyboardMarkup:
