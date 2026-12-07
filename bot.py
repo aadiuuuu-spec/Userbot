@@ -314,10 +314,16 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if not update.message:
         return
     user = update.effective_user
-    await update.message.reply_text(
-        text=build_start_text(user),
+    video_url = (
+        "https://raw.githubusercontent.com/aadiuuuu-spec/Userbot/main/"
+        "VID_20261207_093606_852.mp4"
+    )
+    await update.message.reply_video(
+        video=video_url,
+        caption=build_start_text(user),
         reply_markup=build_start_keyboard(),
         parse_mode=ParseMode.HTML,
+        supports_streaming=True,
     )
 
 
