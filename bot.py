@@ -135,6 +135,45 @@ def build_commands_text() -> str:
     )
 
 
+def build_group_pages(group_key: str) -> list[str]:
+    group = COMMAND_GROUPS.get(group_key)
+    if not group:
+        return ["Category nahi mili."]
+    label, category_keys = group
+    pages = []
+    current = f"{label}\\n\\n"
+    for category_key in category_keys:
+        entry = CATEGORIES.get(category_key)
+        if not entry:
+            continue
+        detail = entry[1].strip()
+        detail = detail.replace("\\n↩️ Categories par wapas jaane ke liye Back button dabayein.", "")
+        detail = detail.replace("━━━━━━━━━━━━━━━━━━━━\\n\\n", "")
+        section = f"{entry[0]}\\n{detail}\\n\\n"
+        if len(current) + len(section) > 3600 and current.strip():
+            pages.append(current.rstrip())
+            current = f"{label}\\n(continued)\\n\\n"
+        current += section
+    if current.strip():
+        pages.append(current.rstrip())
+    return pages or [f"{label}\\n\\nNo commands listed yet."]
+
+
+def build_group_keyboard(group_key: str, page: int, total: int) -> InlineKeyboardMarkup:
+    navigation = []
+    if page > 0:
+        navigation.append(_make_btn("‹ PREVIOUS", callback_data=f"grp:{group_key}:{page - 1}"))
+    if page + 1 < total:
+        navigation.append(_make_btn("NEXT ›", callback_data=f"grp:{group_key}:{page + 1}", style="primary"))
+    rows = [navigation] if navigation else []
+    rows.append([
+        _make_btn("↩ ALL CATEGORIES", callback_data="cmd:back"),
+        _make_btn("✉ SUPPORT", url=SUPPORT_URL if SUPPORT_URL else None,
+                  callback_data=None if SUPPORT_URL else "start:support"),
+    ])
+    return InlineKeyboardMarkup(rows)
+
+
 def build_detail_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
@@ -484,30 +523,22 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return
 
     if data.startswith("grp:"):
-        group_key = data.split(":", 1)[1]
-        group = COMMAND_GROUPS.get(group_key)
-        if not group:
-            await safe_edit_message(query, text="Category nahi mili.", reply_markup=build_commands_keyboard())
-            return
-        label, category_keys = group
-        commands = []
-        for category_key in category_keys:
-            entry = CATEGORIES.get(category_key)
-            if not entry:
-                continue
-            for line in entry[1].splitlines():
-                candidate = line.strip()
-                if candidate.startswith((".", "/")) and len(candidate) < 100:
-                    if candidate not in commands:
-                        commands.append(candidate)
-        command_lines = "\\n".join(f"• <code>{html.escape(command)}</code>" for command in commands)
-        body = command_lines or "ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪʟʟ ʙᴇ ᴀᴅᴅᴇᴅ ꜱᴏᴏɴ."
-        text = f"<b>{label}</b>\\n<blockquote>{body}</blockquote>"
+        parts = data.split(":")
+        group_key = parts[1] if len(parts) > 1 else ""
+        try:
+            page_index = int(parts[2]) if len(parts) > 2 else 0
+        except ValueError:
+            page_index = 0
+        pages = build_group_pages(group_key)
+        page_index = max(0, min(page_index, len(pages) - 1))
         await safe_edit_message(
-            query, text=text, reply_markup=build_detail_keyboard(),
-            parse_mode=ParseMode.HTML,
+            query,
+            text=pages[page_index],
+            reply_markup=build_group_keyboard(group_key, page_index, len(pages)),
+            parse_mode=None,
         )
         return
+
     if data.startswith("cat:"):
         cat_key = data.split(":", 1)[1]
         entry = CATEGORIES.get(cat_key)
