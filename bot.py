@@ -199,10 +199,12 @@ def build_group_keyboard(group_key: str) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     current: list[InlineKeyboardButton] = []
     for category_key, index, item in build_group_entries(group_key):
-        label = item["command"]
-        if len(label) > 32:
-            label = label[:29] + "..."
-        current.append(_make_btn(label, callback_data=f"cmdinfo:{category_key}:{index}"))
+        # Keep button labels short; full syntax belongs on the detail screen.
+        parts = item["command"].split()
+        label = parts[0] if parts else "Command"
+        if len(parts) > 1 and parts[1].lower() in {"on", "off", "confirm"}:
+            label = f"{label} {parts[1].lower()}"
+        current.append(_make_btn(label, callback_data=f"cmdinfo:{category_key}:{index}", style="primary"))
         if len(current) == 2:
             rows.append(current)
             current = []
@@ -225,12 +227,13 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
         return "Command not found.", "cmd:back"
     item = commands[index]
     text = (
-        f"✦ {item['command']} ✦\n\n"
-        f"📝 EXPLANATION\n{item['explanation']}"
+        f"<b>{html.escape(item['command'])}</b>\n"
+        f"<code>{html.escape(item['command'])}</code>\n\n"
+        f"<b>DESCRIPTION</b>\n{html.escape(item['explanation'])}"
     )
     if item["example"]:
-        text += f"\n\n💡 EXAMPLE\n{item['example']}"
-    text += "\n\nUse this command only where you have permission."
+        text += f"\n\n<b>EXAMPLE</b>\n<code>{html.escape(item['example'])}</code>"
+    text += "\n\n<i>Use only in chats where you have permission.</i>"
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
@@ -600,14 +603,17 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             await safe_edit_message(query, text="Category nahi mili.", reply_markup=build_commands_keyboard())
             return
         entries = build_group_entries(group_key)
-        lines = [f"{group[0]}", "", "ᴛᴀᴘ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ᴅᴇᴛᴀɪʟꜱ."]
-        for _, _, item in entries:
-            lines.append(f"• {item['command']}")
+        count = len(entries)
+        heading = html.escape(group[0])
+        text = (
+            f"<b>{heading}</b>\\n"
+            f"<i>{count} commands · Select one to view syntax and usage.</i>"
+        )
         await safe_edit_message(
             query,
-            text="\n".join(lines),
+            text=text,
             reply_markup=build_group_keyboard(group_key),
-            parse_mode=None,
+            parse_mode=ParseMode.HTML,
         )
         return
 
