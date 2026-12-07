@@ -5,7 +5,7 @@ import re
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 from telethon.sessions import StringSession
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 from telegram.ext import (
@@ -316,6 +316,25 @@ async def safe_edit_message(
     except BadRequest as exc:
         if "Message is not modified" not in str(exc):
             logger.warning("Failed to edit message: %s", exc)
+
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not update.message:
+        return
+    await update.message.reply_text(
+        text=build_commands_text(),
+        reply_markup=build_commands_keyboard(),
+        parse_mode=ParseMode.HTML,
+    )
+
+
+async def set_bot_commands(app: Application) -> None:
+    # Only expose slash commands that this Bot API bot actually handles.
+    await app.bot.set_my_commands([
+        BotCommand("start", "Open the Userbot control panel"),
+        BotCommand("help", "Browse command categories and usage"),
+        BotCommand("admin", "Open owner-only admin tools"),
+    ])
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -722,8 +741,9 @@ def create_bot_application() -> Application:
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN environment variable set nahi hai.")
 
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(BOT_TOKEN).post_init(set_bot_commands).build()
     app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("admin", admin_command))
     app.add_handler(CallbackQueryHandler(callback_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_input_router))
