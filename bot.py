@@ -319,6 +319,18 @@ async def safe_edit_message(
 ) -> None:
     message = query.message
     try:
+        # Rich Messages cannot be edited through PTB's classic text helpers.
+        # Keep the rich welcome card in place and open navigation as a new message.
+        rich_payload = getattr(message, "api_kwargs", {}) if message else {}
+        if message and isinstance(rich_payload, dict) and rich_payload.get("rich_message") is not None:
+            await message.reply_text(
+                text=text,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+                disable_web_page_preview=True,
+            )
+            return
+
         # Telegram captions have a 1024-character limit. The start panel is
         # commonly a video, so longer command pages must become text messages.
         if message and message.caption is not None and len(text) > 1024:
