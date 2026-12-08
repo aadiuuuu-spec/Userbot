@@ -393,12 +393,29 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         "https://raw.githubusercontent.com/aadiuuuu-spec/Userbot/main/"
         "VID_20261207_093606_852.mp4"
     )
+
+    # Keep the existing intro video, then show a separate dark-styled panel.
     await update.message.reply_video(
         video=video_url,
-        caption=build_start_text(user),
-        reply_markup=build_start_keyboard(),
+        caption="<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>  •  <i>INTRO</i>",
         parse_mode=ParseMode.HTML,
         supports_streaming=True,
+    )
+    await update.message.reply_text(
+        text=(
+            "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
+            "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
+            "<blockquote>"
+            "◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
+            "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
+            "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ"
+            "</blockquote>\n"
+            f"<i>ᴡᴇʟᴄᴏᴍᴇ, {html.escape(user.first_name or 'Telegram User') if user else 'Telegram User'}.</i>\n"
+            "<i>ꜱᴇʟᴇᴄᴛ ᴀɴ ᴏᴘᴛɪᴏɴ ᴛᴏ ᴄᴏɴᴛɪɴᴜᴇ.</i>"
+        ),
+        reply_markup=build_start_keyboard(),
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
     )
 
 
