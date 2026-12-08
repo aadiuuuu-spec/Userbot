@@ -765,16 +765,25 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         )
         return
 
-    if data in ("start:back", "cmd:back"):
+    if data == "start:back":
         if user:
             PENDING_ADMIN_STATE.pop(user.id, None)
             await _cleanup_pending_client(user.id)
-        target_text = build_start_text(user) if data == "start:back" else build_commands_text()
-        target_kb = build_start_keyboard() if data == "start:back" else build_commands_keyboard()
+        # The original Rich Message welcome card remains above this navigation screen.
+        try:
+            await query.message.delete()
+        except Exception:
+            logger.debug("Could not remove the command navigation message", exc_info=True)
+        return
+
+    if data == "cmd:back":
+        if user:
+            PENDING_ADMIN_STATE.pop(user.id, None)
+            await _cleanup_pending_client(user.id)
         await safe_edit_message(
             query,
-            text=target_text,
-            reply_markup=target_kb,
+            text=build_commands_text(),
+            reply_markup=build_commands_keyboard(),
             parse_mode=ParseMode.HTML,
         )
         return
