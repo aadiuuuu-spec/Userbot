@@ -78,13 +78,13 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
     return (
-        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<blockquote>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
-        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
-        "◈ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\n"
-        f"<i>ᴡᴇʟᴄᴏᴍᴇ, {name}</i>\n"
-        "<i>ꜱᴇʟᴇᴄᴛ ᴀɴ ᴏᴘᴛɪᴏɴ ᴛᴏ ᴄᴏɴᴛɪɴᴜᴇ.</i>"
+        "<b>WELCOME TO AADI USERBOT</b>\\n"
+        "<blockquote>◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\\n"
+        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\\n"
+        "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\\n"
+        f"<i>Hey, {name} ✨</i>\\n"
+        "<i>Enjoy a smooth and powerful Telegram experience with Aadi Userbot.</i>\\n"
+        "<i>ᴘᴏᴡᴇʀᴇᴅ ʙʏ — 𝐀𝐀𝐃𝐈</i>"
     )
 
 COMMAND_GROUPS = {
@@ -394,30 +394,14 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         "VID_20261207_093606_852.mp4"
     )
 
-    # Keep the existing intro video, then show a separate dark-styled panel.
+    # One media message keeps the video, caption and inline keyboard together.
     await update.message.reply_video(
         video=video_url,
-        caption="<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>  •  <i>INTRO</i>",
+        caption=build_start_text(user),
+        reply_markup=build_start_keyboard(),
         parse_mode=ParseMode.HTML,
         supports_streaming=True,
     )
-    await update.message.reply_text(
-        text=(
-            "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
-            "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-            "<blockquote>"
-            "◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
-            "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
-            "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ"
-            "</blockquote>\n"
-            f"<i>ᴡᴇʟᴄᴏᴍᴇ, {html.escape(user.first_name or 'Telegram User') if user else 'Telegram User'}.</i>\n"
-            "<i>ꜱᴇʟᴇᴄᴛ ᴀɴ ᴏᴘᴛɪᴏɴ ᴛᴏ ᴄᴏɴᴛɪɴᴜᴇ.</i>"
-        ),
-        reply_markup=build_start_keyboard(),
-        parse_mode=ParseMode.HTML,
-        disable_web_page_preview=True,
-    )
-
 
 async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
