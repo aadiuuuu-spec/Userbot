@@ -126,15 +126,15 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<blockquote><b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\\n"
-        "<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ</b></blockquote>\\n"
-        "<blockquote>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ\\n"
-        "ʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ.\\n"
-        "ᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx ᴀɴᴅ ᴜꜱᴀɢᴇ.</blockquote>\\n"
-        "<blockquote>◈ ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ\\n"
-        "ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪᴛʜ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</blockquote>"
+        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
+        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐋𝐈𝐁𝐑𝐀𝐑𝐘</b>\n"
+        "<i>PERSONAL CONTROL INTERFACE</i>\n\n"
+        "<blockquote>Browse tools by category.\n"
+        "Open any command to view its syntax, purpose and example.</blockquote>\n"
+        "<b>◈ SELECT A CATEGORY</b>\n"
+        "<i>Only use commands where you have permission.</i>"
     )
-
 
 def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     entry = CATEGORIES.get(category_key)
@@ -227,33 +227,37 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<blockquote>✦ ᴄᴏᴍᴍᴀɴᴅ ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ\\nᴛʜɪꜱ ᴇɴᴛʀʏ ᴡᴀꜱ ɴᴏᴛ ꜰᴏᴜɴᴅ.</blockquote>", "cmd:back"
+        return "<b>◼ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<blockquote><b>✦ ᴄᴏᴍᴍᴀɴᴅ ᴅᴇᴛᴀɪʟ</b></blockquote>\\n"
-        f"<blockquote><b>{command}</b></blockquote>\\n"
-        f"<blockquote>◈ {description}</blockquote>"
+        "<b>◼ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
+        f"<blockquote><b>{command}</b></blockquote>\n"
+        "<b>◈ DESCRIPTION</b>\n"
+        f"{description}"
     )
     if item.get("example"):
         text += (
-            "\\n<blockquote>⌁ ᴜꜱᴀɢᴇ ᴇxᴀᴍᴘʟᴇ\\n"
-            f"<code>{html.escape(item['example'])}</code></blockquote>"
+            "\n\n<b>⌁ USAGE EXAMPLE</b>\n"
+            f"<code>{html.escape(item['example'])}</code>"
         )
     if item.get("note"):
         text += (
-            "\\n<blockquote>⚠️ ɴᴏᴛᴇ\\n"
-            f"{html.escape(item['note'])}</blockquote>"
+            "\n\n<b>⚠️ NOTE</b>\n"
+            f"{html.escape(item['note'])}"
         )
-    text += "\\n<blockquote>ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴏɴʟʏ ᴡʜᴇʀᴇ ʏᴏᴜ ʜᴀᴠᴇ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</blockquote>"
+    text += (
+        "\n\n<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
+        "<i>Use this command only where you have permission.</i>"
+    )
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
     )
     return text, f"grp:{group_key}" if group_key else "cmd:back"
-
 
 def build_command_detail_keyboard(back_data: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
@@ -391,6 +395,69 @@ async def set_bot_commands(app: Application) -> None:
         BotCommand("help", "Browse command categories and usage"),
         BotCommand("admin", "Open owner-only admin tools"),
     ])
+
+
+async def send_command_library(bot, chat_id: int) -> None:
+    buttons = []
+    for key, (label, _) in COMMAND_GROUPS.items():
+        buttons.append({
+            "text": label,
+            "callback_data": f"grp:{key}",
+            "style": "primary",
+        })
+    blocks = [
+        {
+            "type": "blockquote",
+            "blocks": [
+                {"type": "paragraph", "text": "✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ"},
+                {"type": "paragraph", "text": "⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ"},
+            ],
+        },
+        {
+            "type": "blockquote",
+            "blocks": [
+                {"type": "paragraph", "text": "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ"},
+                {"type": "paragraph", "text": "ʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ."},
+                {"type": "paragraph", "text": "ᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx, ᴘᴜʀᴘᴏꜱᴇ ᴀɴᴅ ᴇxᴀᴍᴘʟᴇ."},
+            ],
+        },
+        {
+            "type": "buttons",
+            "align": "center",
+            "buttons": buttons[:2],
+        },
+    ]
+    for index in range(2, len(buttons), 2):
+        blocks.append({
+            "type": "buttons",
+            "align": "center",
+            "buttons": buttons[index:index + 2],
+        })
+    blocks.extend([
+        {
+            "type": "buttons",
+            "align": "center",
+            "buttons": [
+                {"text": "◈ OWNER", "callback_data": "start:owner"},
+                (
+                    {"text": "✉ SUPPORT", "url": SUPPORT_URL}
+                    if SUPPORT_URL
+                    else {"text": "✉ SUPPORT", "callback_data": "start:support"}
+                ),
+            ],
+        },
+        {
+            "type": "buttons",
+            "align": "center",
+            "buttons": [
+                {"text": "↩ BACK", "callback_data": "start:back", "style": "secondary"}
+            ],
+        },
+    ])
+    await bot._post(
+        "sendRichMessage",
+        data={"chat_id": chat_id, "rich_message": {"blocks": blocks}},
+    )
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -762,12 +829,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             return
 
     if data == "start:commands":
-        await safe_edit_message(
-            query,
-            text=build_commands_text(),
-            reply_markup=build_commands_keyboard(),
-            parse_mode=ParseMode.HTML,
-        )
+        await send_command_library(context.bot, query.message.chat_id)
         return
 
     if data == "start:back":
@@ -785,12 +847,7 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         if user:
             PENDING_ADMIN_STATE.pop(user.id, None)
             await _cleanup_pending_client(user.id)
-        await safe_edit_message(
-            query,
-            text=build_commands_text(),
-            reply_markup=build_commands_keyboard(),
-            parse_mode=ParseMode.HTML,
-        )
+        await send_command_library(context.bot, query.message.chat_id)
         return
 
     if data.startswith("grp:"):
@@ -803,9 +860,8 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         count = len(entries)
         heading = html.escape(group[0])
         text = (
-            f"<blockquote><b>✦ {heading}</b></blockquote>\\n"
-            f"<blockquote>⌘ {count} ᴄᴏᴍᴍᴀɴᴅꜱ\\n"
-            "ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ꜱʏɴᴛᴀx ᴀɴᴅ ᴜꜱᴀɢᴇ.</blockquote>"
+            f"<b>{heading}</b>\n"
+            f"<i>{count} commands · Select one to view syntax and usage.</i>"
         )
         await safe_edit_message(
             query,
