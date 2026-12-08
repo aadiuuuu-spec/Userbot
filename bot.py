@@ -388,20 +388,109 @@ async def set_bot_commands(app: Application) -> None:
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
         return
+
     user = update.effective_user
+    name = user.first_name if user and user.first_name else "Telegram User"
     video_url = (
         "https://raw.githubusercontent.com/aadiuuuu-spec/Userbot/main/"
         "VID_20261207_093606_852.mp4"
     )
 
-    # One media message keeps the video, caption and inline keyboard together.
-    await update.message.reply_video(
-        video=video_url,
-        caption=build_start_text(user),
-        reply_markup=build_start_keyboard(),
-        parse_mode=ParseMode.HTML,
-        supports_streaming=True,
+    support_button = (
+        {"text": "✉ SUPPORT", "url": SUPPORT_URL}
+        if SUPPORT_URL
+        else {"text": "✉ SUPPORT", "callback_data": "start:support"}
     )
+
+    rich_message = {
+        "blocks": [
+            {"type": "heading", "size": 2, "text": "WELCOME TO AADI USERBOT"},
+            {
+                "type": "video",
+                "video": {
+                    "type": "video",
+                    "media": video_url,
+                    "supports_streaming": True,
+                },
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
+                    {
+                        "type": "paragraph",
+                        "text": "◈ PERSONAL CONTROL  •  ACCOUNT STATUS",
+                    },
+                    {
+                        "type": "paragraph",
+                        "text": "⚡ PROFILE TOOLS  •  AUTOMATION",
+                    },
+                    {
+                        "type": "paragraph",
+                        "text": "◇ GROUP TOOLS  •  CONTENT MANAGEMENT",
+                    },
+                ],
+            },
+            {
+                "type": "paragraph",
+                "text": f"Hey, {name} ✨",
+            },
+            {
+                "type": "paragraph",
+                "text": "Enjoy a smooth and powerful Telegram experience with Aadi Userbot.",
+            },
+            {
+                "type": "footer",
+                "text": "POWERED BY — AADI",
+            },
+            {
+                "type": "buttons",
+                "align": "center",
+                "buttons": [
+                    {
+                        "text": "⌘ COMMANDS",
+                        "callback_data": "start:commands",
+                        "style": "primary",
+                    }
+                ],
+            },
+            {
+                "type": "buttons",
+                "align": "center",
+                "buttons": [
+                    {
+                        "text": "↗ LOGIN",
+                        "callback_data": "start:login",
+                        "style": "success",
+                    },
+                    {
+                        "text": "⇥ LOGOUT",
+                        "callback_data": "start:logout",
+                        "style": "danger",
+                    },
+                ],
+            },
+            {
+                "type": "buttons",
+                "align": "center",
+                "buttons": [
+                    {"text": "◈ OWNER", "callback_data": "start:owner"},
+                    support_button,
+                ],
+            },
+        ]
+    }
+
+    # Bot API 10.3 Rich Messages: video, structured content and native buttons
+    # are delivered as one message. PTB 22.x does not expose sendRichMessage yet,
+    # so use its raw Bot API request layer.
+    await context.bot._post(
+        "sendRichMessage",
+        data={
+            "chat_id": update.effective_chat.id,
+            "rich_message": rich_message,
+        },
+    )
+
 
 async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
