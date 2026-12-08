@@ -126,15 +126,15 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐋𝐈𝐁𝐑𝐀𝐑𝐘</b>\n"
-        "<i>PERSONAL CONTROL INTERFACE</i>\n\n"
-        "<blockquote>Browse tools by category.\n"
-        "Open any command to view its syntax, purpose and example.</blockquote>\n"
-        "<b>◈ SELECT A CATEGORY</b>\n"
-        "<i>Only use commands where you have permission.</i>"
+        "<blockquote><b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\\n"
+        "<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ</b></blockquote>\\n"
+        "<blockquote>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ\\n"
+        "ʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ.\\n"
+        "ᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx ᴀɴᴅ ᴜꜱᴀɢᴇ.</blockquote>\\n"
+        "<blockquote>◈ ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ\\n"
+        "ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪᴛʜ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</blockquote>"
     )
+
 
 def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     entry = CATEGORIES.get(category_key)
@@ -227,37 +227,33 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>◼ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
+        return "<blockquote>✦ ᴄᴏᴍᴍᴀɴᴅ ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ\\nᴛʜɪꜱ ᴇɴᴛʀʏ ᴡᴀꜱ ɴᴏᴛ ꜰᴏᴜɴᴅ.</blockquote>", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>◼ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
-        f"<blockquote><b>{command}</b></blockquote>\n"
-        "<b>◈ DESCRIPTION</b>\n"
-        f"{description}"
+        "<blockquote><b>✦ ᴄᴏᴍᴍᴀɴᴅ ᴅᴇᴛᴀɪʟ</b></blockquote>\\n"
+        f"<blockquote><b>{command}</b></blockquote>\\n"
+        f"<blockquote>◈ {description}</blockquote>"
     )
     if item.get("example"):
         text += (
-            "\n\n<b>⌁ USAGE EXAMPLE</b>\n"
-            f"<code>{html.escape(item['example'])}</code>"
+            "\\n<blockquote>⌁ ᴜꜱᴀɢᴇ ᴇxᴀᴍᴘʟᴇ\\n"
+            f"<code>{html.escape(item['example'])}</code></blockquote>"
         )
     if item.get("note"):
         text += (
-            "\n\n<b>⚠️ NOTE</b>\n"
-            f"{html.escape(item['note'])}"
+            "\\n<blockquote>⚠️ ɴᴏᴛᴇ\\n"
+            f"{html.escape(item['note'])}</blockquote>"
         )
-    text += (
-        "\n\n<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<i>Use this command only where you have permission.</i>"
-    )
+    text += "\\n<blockquote>ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴏɴʟʏ ᴡʜᴇʀᴇ ʏᴏᴜ ʜᴀᴠᴇ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</blockquote>"
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
     )
     return text, f"grp:{group_key}" if group_key else "cmd:back"
+
 
 def build_command_detail_keyboard(back_data: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
@@ -807,8 +803,9 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         count = len(entries)
         heading = html.escape(group[0])
         text = (
-            f"<b>{heading}</b>\n"
-            f"<i>{count} commands · Select one to view syntax and usage.</i>"
+            f"<blockquote><b>✦ {heading}</b></blockquote>\\n"
+            f"<blockquote>⌘ {count} ᴄᴏᴍᴍᴀɴᴅꜱ\\n"
+            "ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ꜱʏɴᴛᴀx ᴀɴᴅ ᴜꜱᴀɢᴇ.</blockquote>"
         )
         await safe_edit_message(
             query,
