@@ -238,7 +238,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
     @client.on(events.NewMessage(
         outgoing=True,
-        pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\\s|$)"
+        pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\s|$)"
     ))
     async def command_emoji_animation(event):
         command_name = (event.pattern_match.group(1) or "").lower()
