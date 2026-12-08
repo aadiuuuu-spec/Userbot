@@ -76,17 +76,21 @@ CATEGORIES = {
         ),
     ),
     "replyraid": (
-        _btn_label("🎯", "REPLY RAID"),
+        _btn_label("✦", "REPLY AUTOMATION"),
         (
-            "🎯 Reply Raid — Commands\n\n"
+            "✦ 𝗥𝗘𝗣𝗟𝗬 𝗔𝗨𝗧𝗢𝗠𝗔𝗧𝗜𝗢𝗡\n"
             "━━━━━━━━━━━━━━━━━━━━\n\n"
-            "1. Command\n"
-            ".replyraid [username/userid]  |  .dreplyraid [username/userid]\n\n"
-            "📝 Explanation\n"
-            "Recipient-specific auto-reply ko enable/disable karta hai. Sirf consent-based use karein.\n\n"
-            "💡 Example\n"
-            ".replyraid @username  →  .dreplyraid @username\n\n"
-            "↩️ Categories par wapas jaane ke liye Back button dabayein."
+            "𝗖𝗢𝗠𝗠𝗔𝗡𝗗𝗦\n"
+            "`.replyraid <username/ID>`  — Enable\n"
+            "`.dreplyraid <username/ID>` — Disable\n\n"
+            "𝗢𝗩𝗘𝗥𝗩𝗜𝗘𝗪\n"
+            "Manage the recipient-specific automatic reply setting.\n\n"
+            "𝗨𝗦𝗔𝗚𝗘\n"
+            "Reply to the person's message, or provide their username/ID.\n\n"
+            "𝗡𝗢𝗧𝗘\n"
+            "Use this only when the recipient has agreed to receive automated replies.\n\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "‹ 𝗕𝗔𝗖𝗞 𝗧𝗢 𝗖𝗔𝗧𝗘𝗚𝗢𝗥𝗜𝗘𝗦"
         ),
     ),
     "tagging": (
@@ -516,11 +520,9 @@ CATEGORIES = {
             "SUDO ACCESS\n"
             ".addsudo <user> — Grant sudo command access.\n"
             ".rmsudo <user> — Revoke sudo command access.\n\n"
-            "TASK CONTROLS\n"
-            ".stopspam [id] — Stop running message tasks.\n"
-            ".stopraid [id] — Stop running content tasks.\n"
-            ".stopsraid — Stop the active shayari sequence.\n"
+            "PROFILE CONTROL\n"
             ".dclone — Restore the previously saved profile backup.\n\n"
+            "For task start/stop pairs, see their dedicated categories to avoid duplicate entries.\n\n"
             "Use account and access controls only on accounts you own or administer.\n"
             "━━━━━━━━━━━━━━━━━━━━"
         ),
