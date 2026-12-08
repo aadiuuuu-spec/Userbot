@@ -223,45 +223,6 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     self_holder: dict[str, int | None] = {"id": None}
     targets = _load_targets(owner_key)
 
-    async def command_processing_animation(event):
-        """Show a brief two-second processing animation before authorized commands run."""
-        match = event.pattern_match
-        command_name = (match.group(1) or "").lower() if match else ""
-        # Keep the raid command families completely untouched.
-        if command_name in {"raid", "rd", "sraid", "srd", "craid", "stopraid", "stopsraid"}:
-            return
-        self_id = await refresh_self_id()
-        if not _is_authorized(event.sender_id, self_id):
-            return
-
-        frames = (
-            "⏳ Processing your command",
-            "◴ Processing your command",
-            "◷ Processing your command",
-            "◶ Processing your command",
-        )
-        status = None
-        try:
-            status = await event.reply(frames[0])
-            for frame in frames[1:]:
-                await asyncio.sleep(0.5)
-                await status.edit(frame)
-            await asyncio.sleep(0.5)
-        except Exception as exc:
-            logger.debug("Command animation could not complete: %s", exc)
-        finally:
-            if status:
-                try:
-                    await status.delete()
-                except Exception:
-                    logger.debug("Could not delete command animation", exc_info=True)
-
-    # Register first so the animation finishes before the matching command handler runs.
-    client.add_event_handler(
-        command_processing_animation,
-        events.NewMessage(pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\s|$)"),
-    )
-
     # ==========================================
     # Target System (.t, .r, .targets)
     # ==========================================
