@@ -1076,8 +1076,23 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not txt:
             await event.reply("Usage: `.stylish <name>`")
             return
-        sc = to_small_caps(txt)
-        await event.reply(f"✍️ Stylish:\n• `{sc}`\n• `✦ {sc} ✦`\n• `『{txt}』`")
+        def styled(value: str, upper: str, lower: str) -> str:
+            source = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+            return value.translate(str.maketrans(source, upper + lower))
+
+        variants = [
+            to_small_caps(txt),
+            styled(txt, "𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙", "𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳"),
+            styled(txt, "𝑨𝑩𝑪𝑫𝑬𝑭𝑮𝑯𝑰𝑱𝑲𝑳𝑴𝑵𝑶𝑷𝑸𝑹𝑺𝑻𝑼𝑽𝑾𝑿𝒀𝒁", "𝒂𝒃𝒄𝒅𝒆𝒇𝒈𝒉𝒊𝒋𝒌𝒍𝒎𝒏𝒐𝒑𝒒𝒓𝒔𝒕𝒖𝒗𝒘𝒙𝒚𝒛"),
+            styled(txt, "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ", "𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷"),
+            styled(txt, "𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉", "𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣"),
+            styled(txt, "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ", "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"),
+            f"✦ {txt} ✦",
+            f"『{txt}』",
+        ]
+        lines = ["✍️ 𝗦ᴛʏʟɪsʜ 𝗧ᴇxᴛ", ""]
+        lines.extend(f"• {value}" for value in variants)
+        await event.reply("\\n".join(lines))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}changeowner(?:\s+(.+))?$"))
     async def cmd_changeowner(event):
@@ -1214,7 +1229,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             if to_delete:
                 await client(DeletePhotosRequest(id=to_delete))
                 photo_removed = True
-            await event.reply(
+            restore_msg = await event.reply(
                 _box(
                     "Profile Restored",
                     [
@@ -1223,6 +1238,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                     ],
                 )
             )
+            await asyncio.sleep(5)
+            try:
+                await restore_msg.delete()
+            except Exception:
+                logger.debug("Could not auto-delete profile restore notice", exc_info=True)
         except Exception as exc:
             await event.reply(_box("Restore Failed", [("Error", f"`{exc}`")]))
 
