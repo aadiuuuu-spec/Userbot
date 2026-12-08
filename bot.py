@@ -388,6 +388,7 @@ async def set_bot_commands(app: Application) -> None:
     await app.bot.set_my_commands([
         BotCommand("start", "Open the Userbot control panel"),
         BotCommand("help", "Browse command categories and usage"),
+        BotCommand("commands", "Open the Rich Command Library"),
         BotCommand("admin", "Open owner-only admin tools"),
     ])
 
@@ -942,6 +943,7 @@ def create_bot_application() -> Application:
     app = Application.builder().token(BOT_TOKEN).post_init(set_bot_commands).build()
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("commands", help_command))
     app.add_handler(CommandHandler("admin", admin_command))
     app.add_handler(CallbackQueryHandler(callback_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_input_router))
