@@ -230,15 +230,17 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             self_holder["id"] = me.id if me else None
         return self_holder["id"]
 
-    # Send one standalone animated emoji message for ordinary commands.
-    # Raid-related commands are intentionally excluded.
+    # Send a separate, temporary emoji message for normal commands.
+    # Spam and raid command families are intentionally excluded.
     excluded_animation_commands = {
+        "spam", "tspam", "stopspam",
         "raid", "rd", "sraid", "srd", "craid", "replyraid", "dreplyraid"
     }
+    command_emojis = ("💞", "💕", "💖", "💗", "🦋", "❣️", "💀", "✨", "🌸", "⚡")
 
     @client.on(events.NewMessage(
         outgoing=True,
-        pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\s|$)"
+        pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\\s|$)"
     ))
     async def command_emoji_animation(event):
         command_name = (event.pattern_match.group(1) or "").lower()
@@ -246,20 +248,21 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         animation_message = None
         try:
+            emoji = random.choice(command_emojis)
             animation_message = await client.send_message(
                 event.chat_id,
-                "⚡",
+                emoji,
                 reply_to=event.id,
             )
             await asyncio.sleep(2)
         except Exception as exc:
-            logger.debug("Command emoji animation skipped for message %s: %s", event.id, exc)
+            logger.debug("Command emoji message skipped for message %s: %s", event.id, exc)
         finally:
             if animation_message is not None:
                 try:
                     await animation_message.delete()
                 except Exception as exc:
-                    logger.debug("Could not delete command animation message %s: %s", animation_message.id, exc)
+                    logger.debug("Could not delete command emoji message %s: %s", animation_message.id, exc)
 
     # ==========================================
     # Target System (.t, .r, .targets)
