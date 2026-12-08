@@ -454,10 +454,19 @@ async def send_command_library(bot, chat_id: int) -> None:
             ],
         },
     ])
-    await bot._post(
-        "sendRichMessage",
-        data={"chat_id": chat_id, "rich_message": {"blocks": blocks}},
-    )
+    try:
+        await bot._post(
+            "sendRichMessage",
+            data={"chat_id": chat_id, "rich_message": {"blocks": blocks}},
+        )
+    except Exception:
+        logger.exception("Rich command library failed; sending compatible menu fallback")
+        await bot.send_message(
+            chat_id=chat_id,
+            text=build_commands_text(),
+            reply_markup=build_commands_keyboard(),
+            disable_web_page_preview=True,
+        )
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
