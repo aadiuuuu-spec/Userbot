@@ -416,7 +416,6 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
     rich_message = {
         "blocks": [
-            {"type": "heading", "size": 2, "text": "WELCOME TO AADI USERBOT"},
             {
                 "type": "blockquote",
                 "blocks": [
@@ -427,31 +426,70 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                             "media": video_url,
                             "supports_streaming": True,
                         },
-                    },
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
                         "type": "paragraph",
-                        "text": "◈ PERSONAL CONTROL  •  ACCOUNT STATUS",
-                    },
+                        "text": "✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
                         "type": "paragraph",
-                        "text": "⚡ PROFILE TOOLS  •  AUTOMATION",
-                    },
+                        "text": "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
                         "type": "paragraph",
-                        "text": "◇ GROUP TOOLS  •  CONTENT MANAGEMENT",
-                    },
+                        "text": "⚡ ᴀᴄᴄᴏᴜɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
                         "type": "paragraph",
-                        "text": f"Hey, {name} ✨",
-                    },
+                        "text": "✦ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴛᴏᴏʟꜱ",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
                         "type": "paragraph",
-                        "text": "Enjoy a smooth and powerful Telegram experience with Aadi Userbot.",
-                    },
+                        "text": f"ᴡᴇʟᴄᴏᴍᴇ, {name}",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
                     {
-                        "type": "footer",
-                        "text": "POWERED BY — AADI",
-                    },
+                        "type": "paragraph",
+                        "text": "⎯꯭‌𝐀⃪ᴅ‌𝛊፝֟ʈʏ⃖ʌ‌ا‌ا🍁ᚚᚖᚗ.",
+                    }
+                ],
+            },
+            {
+                "type": "blockquote",
+                "blocks": [
+                    {
+                        "type": "paragraph",
+                        "text": "ᴄʜᴏᴏꜱᴇ ᴀɴ ᴏᴘᴛɪᴏɴ ʙᴇʟᴏᴡ.",
+                    }
                 ],
             },
             {
