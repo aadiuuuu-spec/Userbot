@@ -315,8 +315,23 @@ async def safe_edit_message(
     reply_markup: InlineKeyboardMarkup,
     parse_mode: str | None = None,
 ) -> None:
+    message = query.message
     try:
-        message = query.message
+        # Telegram captions have a 1024-character limit. The start panel is
+        # commonly a video, so longer command pages must become text messages.
+        if message and message.caption is not None and len(text) > 1024:
+            sent = await message.reply_text(
+                text=text,
+                reply_markup=reply_markup,
+                parse_mode=parse_mode,
+                disable_web_page_preview=True,
+            )
+            try:
+                await message.delete()
+            except Exception:
+                logger.debug("Could not remove the previous media panel", exc_info=True)
+            return
+
         if message and message.caption is not None:
             await query.edit_message_caption(
                 caption=text,
@@ -328,10 +343,25 @@ async def safe_edit_message(
                 text=text,
                 reply_markup=reply_markup,
                 parse_mode=parse_mode,
+                disable_web_page_preview=True,
             )
     except BadRequest as exc:
-        if "Message is not modified" not in str(exc):
-            logger.warning("Failed to edit message: %s", exc)
+        if "Message is not modified" in str(exc):
+            return
+        logger.warning("Failed to edit message: %s", exc)
+        # Last-resort recovery for Telegram caption/text editing restrictions.
+        if message:
+            try:
+                await message.reply_text(
+                    text=text,
+                    reply_markup=reply_markup,
+                    parse_mode=parse_mode,
+                    disable_web_page_preview=True,
+                )
+                if message.caption is not None:
+                    await message.delete()
+            except Exception:
+                logger.exception("Could not recover command panel after edit failure")
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
