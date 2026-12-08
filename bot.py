@@ -128,15 +128,15 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>✦ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\\n"
-        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐂𝐄𝐍𝐓𝐑𝐄</b>\\n"
-        "<i>PERSONAL CONTROL INTERFACE</i>\\n\\n"
+        "<b>✦ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
+        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐂𝐄𝐍𝐓𝐑𝐄</b>\n"
+        "<i>PERSONAL CONTROL INTERFACE</i>\n\n"
         "<blockquote>"
-        "Browse the command library by category.\\n"
+        "Browse the command library by category.\n"
         "Every command includes its purpose and usage example."
-        "</blockquote>\\n"
-        "<b>◈ SELECT A CATEGORY</b>\\n"
+        "</blockquote>\n"
+        "<b>◈ SELECT A CATEGORY</b>\n"
         "<i>Use tools only in chats and accounts you are authorised to manage.</i>"
     )
 
