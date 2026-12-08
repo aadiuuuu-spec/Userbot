@@ -223,6 +223,13 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     self_holder: dict[str, int | None] = {"id": None}
     targets = _load_targets(owner_key)
 
+    async def refresh_self_id() -> int | None:
+        """Cache the Telegram account ID used by command authorization."""
+        if self_holder["id"] is None:
+            me = await client.get_me()
+            self_holder["id"] = me.id if me else None
+        return self_holder["id"]
+
     # ==========================================
     # Target System (.t, .r, .targets)
     # ==========================================
