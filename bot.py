@@ -379,14 +379,9 @@ async def safe_edit_message(
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message:
+    if not update.effective_chat:
         return
-    await update.message.reply_text(
-        text=build_commands_text(),
-        reply_markup=build_commands_keyboard(),
-        parse_mode=ParseMode.HTML,
-    )
-
+    await send_command_library(context.bot, update.effective_chat.id)
 
 async def set_bot_commands(app: Application) -> None:
     # Only expose slash commands that this Bot API bot actually handles.
@@ -398,76 +393,43 @@ async def set_bot_commands(app: Application) -> None:
 
 
 async def send_command_library(bot, chat_id: int) -> None:
-    buttons = []
-    for key, (label, _) in COMMAND_GROUPS.items():
-        buttons.append({
-            "text": label,
-            "callback_data": f"grp:{key}",
-            "style": "primary",
-        })
-    blocks = [
-        {
-            "type": "blockquote",
-            "blocks": [
-                {"type": "paragraph", "text": "✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ"},
-                {"type": "paragraph", "text": "⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ"},
-            ],
-        },
-        {
-            "type": "blockquote",
-            "blocks": [
-                {"type": "paragraph", "text": "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ"},
-                {"type": "paragraph", "text": "ʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ."},
-                {"type": "paragraph", "text": "ᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx, ᴘᴜʀᴘᴏꜱᴇ ᴀɴᴅ ᴇxᴀᴍᴘʟᴇ."},
-            ],
-        },
-        {
-            "type": "buttons",
-            "align": "center",
-            "buttons": buttons[:2],
-        },
+    # Native Rich HTML buttons: the menu stays a single Rich Message.
+    parts = [
+        "<blockquote><b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\n<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ</b></blockquote>",
+        "<blockquote><i>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ</i>\nʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ.\nᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx, ᴘᴜʀᴘᴏꜱᴇ ᴀɴᴅ ᴇxᴀᴍᴘʟᴇ.</blockquote>",
+        "<b>◈ ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ</b>",
+        "<i>ᴏɴʟʏ ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡʜᴇʀᴇ ʏᴏᴜ ʜᴀᴠᴇ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</i>",
     ]
-    for index in range(2, len(buttons), 2):
-        blocks.append({
-            "type": "buttons",
-            "align": "center",
-            "buttons": buttons[index:index + 2],
-        })
-    blocks.extend([
-        {
-            "type": "buttons",
-            "align": "center",
-            "buttons": [
-                {"text": "◈ OWNER", "callback_data": "start:owner"},
-                (
-                    {"text": "✉ SUPPORT", "url": SUPPORT_URL}
-                    if SUPPORT_URL
-                    else {"text": "✉ SUPPORT", "callback_data": "start:support"}
-                ),
-            ],
-        },
-        {
-            "type": "buttons",
-            "align": "center",
-            "buttons": [
-                {"text": "↩ BACK", "callback_data": "start:back", "style": "secondary"}
-            ],
-        },
-    ])
-    try:
-        await bot._post(
-            "sendRichMessage",
-            data={"chat_id": chat_id, "rich_message": {"blocks": blocks}},
+    category_buttons = []
+    for key, (label, _) in COMMAND_GROUPS.items():
+        category_buttons.append(
+            f'<tg-button type="callback_data" style="primary" data="grp:{key}">{html.escape(label)}</tg-button>'
         )
-    except Exception:
-        logger.exception("Rich command library failed; sending compatible menu fallback")
-        await bot.send_message(
-            chat_id=chat_id,
-            text=build_commands_text(),
-            reply_markup=build_commands_keyboard(),
-            disable_web_page_preview=True,
+    for index in range(0, len(category_buttons), 2):
+        parts.append(
+            '<tg-button-row align="center">'
+            + "".join(category_buttons[index:index + 2])
+            + "</tg-button-row>"
         )
 
+    owner_support = (
+        '<tg-button type="callback_data" data="start:owner">◈ OWNER</tg-button>'
+        + (
+            f'<tg-button type="url" url="{html.escape(SUPPORT_URL, quote=True)}">✉ SUPPORT</tg-button>'
+            if SUPPORT_URL
+            else '<tg-button type="callback_data" data="start:support">✉ SUPPORT</tg-button>'
+        )
+    )
+    parts.append(f'<tg-button-row align="center">{owner_support}</tg-button-row>')
+    parts.append(
+        '<tg-button-row align="center">'
+        '<tg-button type="callback_data" style="link" data="start:back">↩ BACK</tg-button>'
+        '</tg-button-row>'
+    )
+    await bot._post(
+        "sendRichMessage",
+        data={"chat_id": chat_id, "rich_message": {"html": "\n".join(parts)}},
+    )
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
