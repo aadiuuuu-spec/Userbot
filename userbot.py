@@ -230,6 +230,33 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             self_holder["id"] = me.id if me else None
         return self_holder["id"]
 
+    # Lightweight command reaction animation; kept separate from command handlers.
+    excluded_animation_commands = (
+        "raid", "rd", "sraid", "srd", "craid", "replyraid", "dreplyraid"
+    )
+
+    @client.on(events.NewMessage(
+        outgoing=True,
+        pattern=rf"^{pfx}(?!(?:{'|'.join(excluded_animation_commands)})(?:\\s|$))[A-Za-z][A-Za-z0-9_]*(?:\\s|$)"
+    ))
+    async def command_emoji_animation(event):
+        try:
+            peer = await event.get_input_chat()
+            for index, emoji in enumerate(("👀", "⚡", "✨", "💫")):
+                await client(
+                    SendReactionRequest(
+                        peer=peer,
+                        msg_id=event.id,
+                        reaction=[ReactionEmoji(emoticon=emoji)],
+                        big=True,
+                        add_to_recent=False,
+                    )
+                )
+                if index < 3:
+                    await asyncio.sleep(0.5)
+        except Exception as exc:
+            logger.debug("Command emoji animation skipped for message %s: %s", event.id, exc)
+
     # ==========================================
     # Target System (.t, .r, .targets)
     # ==========================================
