@@ -767,7 +767,13 @@ async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             "3. 2ꜰᴀ ᴘᴀꜱꜱᴡᴏʀᴅ (ɪꜰ ᴇɴᴀʙʟᴇᴅ)</blockquote>"
             "<i>ɴᴇᴠᴇʀ ꜱʜᴀʀᴇ ʏᴏᴜʀ ᴏᴛᴘ ᴏʀ 2ꜰᴀ ᴘᴀꜱꜱᴡᴏʀᴅ.</i>"
         )
-        await safe_edit_message(query, text=text, reply_markup=build_detail_keyboard(), parse_mode=ParseMode.HTML)
+        # Keep the welcome video/card visible and place the secure login panel below it.
+        await query.message.reply_text(
+            text=text,
+            reply_markup=build_detail_keyboard(),
+            parse_mode=ParseMode.HTML,
+            disable_web_page_preview=True,
+        )
         return
 
     if data == "start:logout":
