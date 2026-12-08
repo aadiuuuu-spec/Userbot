@@ -435,34 +435,19 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                     {
                         "type": "paragraph",
                         "text": "✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ",
-                    }
-                ],
-            },
-            {
-                "type": "blockquote",
-                "blocks": [
+                    },
                     {
                         "type": "paragraph",
                         "text": "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ",
-                    }
-                ],
-            },
-            {
-                "type": "blockquote",
-                "blocks": [
+                    },
                     {
                         "type": "paragraph",
                         "text": "⚡ ᴀᴄᴄᴏᴜɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ",
-                    }
-                ],
-            },
-            {
-                "type": "blockquote",
-                "blocks": [
+                    },
                     {
                         "type": "paragraph",
                         "text": "✦ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴛᴏᴏʟꜱ",
-                    }
+                    },
                 ],
             },
             {
@@ -470,26 +455,12 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                 "blocks": [
                     {
                         "type": "paragraph",
-                        "text": f"ᴡᴇʟᴄᴏᴍᴇ, {name}",
-                    }
-                ],
-            },
-            {
-                "type": "blockquote",
-                "blocks": [
-                    {
-                        "type": "paragraph",
-                        "text": "⎯꯭‌𝐀⃪ᴅ‌𝛊፝֟ʈʏ⃖ʌ‌ا‌ا🍁ᚚᚖᚗ.",
-                    }
-                ],
-            },
-            {
-                "type": "blockquote",
-                "blocks": [
+                        "text": "ᴡᴇʟᴄᴏᴍᴇ, ⎯꯭‌𝐀⃪ᴅ‌𝛊፝֟ʈʏ⃖ʌ‌ا‌ا🍁ᚚᚖᚗ",
+                    },
                     {
                         "type": "paragraph",
                         "text": "ᴄʜᴏᴏꜱᴇ ᴀɴ ᴏᴘᴛɪᴏɴ ʙᴇʟᴏᴡ.",
-                    }
+                    },
                 ],
             },
             {
