@@ -418,16 +418,16 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         "blocks": [
             {"type": "heading", "size": 2, "text": "WELCOME TO AADI USERBOT"},
             {
-                "type": "video",
-                "video": {
-                    "type": "video",
-                    "media": video_url,
-                    "supports_streaming": True,
-                },
-            },
-            {
                 "type": "blockquote",
                 "blocks": [
+                    {
+                        "type": "video",
+                        "video": {
+                            "type": "video",
+                            "media": video_url,
+                            "supports_streaming": True,
+                        },
+                    },
                     {
                         "type": "paragraph",
                         "text": "◈ PERSONAL CONTROL  •  ACCOUNT STATUS",
@@ -440,19 +440,19 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                         "type": "paragraph",
                         "text": "◇ GROUP TOOLS  •  CONTENT MANAGEMENT",
                     },
+                    {
+                        "type": "paragraph",
+                        "text": f"Hey, {name} ✨",
+                    },
+                    {
+                        "type": "paragraph",
+                        "text": "Enjoy a smooth and powerful Telegram experience with Aadi Userbot.",
+                    },
+                    {
+                        "type": "footer",
+                        "text": "POWERED BY — AADI",
+                    },
                 ],
-            },
-            {
-                "type": "paragraph",
-                "text": f"Hey, {name} ✨",
-            },
-            {
-                "type": "paragraph",
-                "text": "Enjoy a smooth and powerful Telegram experience with Aadi Userbot.",
-            },
-            {
-                "type": "footer",
-                "text": "POWERED BY — AADI",
             },
             {
                 "type": "buttons",
