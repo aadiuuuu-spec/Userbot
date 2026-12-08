@@ -72,6 +72,19 @@ def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> 
     return "\n".join(lines)
 
 
+async def _reply_temp(event, *args, **kwargs):
+    """Send a short command confirmation and remove only the bot's reply after 5 seconds."""
+    message = await event.reply(*args, **kwargs)
+    async def _delete_later():
+        await asyncio.sleep(5)
+        try:
+            await message.delete()
+        except Exception:
+            logger.debug("Could not auto-delete temporary command reply", exc_info=True)
+    asyncio.create_task(_delete_later())
+    return message
+
+
 def _format_user_tag(user) -> str:
     if not user:
         return ""
@@ -226,14 +239,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         if not event.is_group:
-            await event.reply("❌ This command can only be used in a group.")
+            await _reply_temp(event,"❌ This command can only be used in a group.")
             return
 
         prefix_str = CMD_PREFIX or "."
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user or not isinstance(user, User):
-            await event.reply(
+            await _reply_temp(event,
                 "❌ User not found.\n\n"
                 "Use:\n"
                 f"`{prefix_str}t @username`\n\n"
@@ -249,7 +262,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             targets[chat_id] = []
 
         if user_id in targets[chat_id]:
-            await event.reply("⚠️ This user is already targeted.")
+            await _reply_temp(event,"⚠️ This user is already targeted.")
             return
 
         targets[chat_id].append(user_id)
@@ -258,7 +271,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         name = user.first_name or "Unknown User"
         username_text = f"@{user.username}" if user.username else "No username"
 
-        await event.reply(
+        await _reply_temp(event,
             "🎯 Target Started\n\n"
             f"User: {name}\n"
             f"Username: {username_text}\n"
@@ -272,14 +285,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         if not event.is_group:
-            await event.reply("❌ This command can only be used in a group.")
+            await _reply_temp(event,"❌ This command can only be used in a group.")
             return
 
         prefix_str = CMD_PREFIX or "."
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user or not isinstance(user, User):
-            await event.reply(
+            await _reply_temp(event,
                 "❌ Target user not found.\n\n"
                 "Use:\n"
                 f"`{prefix_str}r @username`\n\n"
@@ -292,11 +305,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         user_id = str(user.id)
 
         if chat_id not in targets:
-            await event.reply("⚠️ This group has no targeted users.")
+            await _reply_temp(event,"⚠️ This group has no targeted users.")
             return
 
         if user_id not in targets[chat_id]:
-            await event.reply("⚠️ This user is not currently targeted.")
+            await _reply_temp(event,"⚠️ This user is not currently targeted.")
             return
 
         targets[chat_id].remove(user_id)
@@ -308,7 +321,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         name = user.first_name or "Unknown User"
         username_text = f"@{user.username}" if user.username else "No username"
 
-        await event.reply(
+        await _reply_temp(event,
             "✅ Target Released\n\n"
             f"User: {name}\n"
             f"Username: {username_text}\n"
@@ -363,7 +376,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
-        await event.reply(_box("Runtime Status", [("Uptime", f"`{_format_uptime(time.monotonic() - START_TIME)}`")]))
+        await _reply_temp(event,_box("Runtime Status", [("Uptime", f"`{_format_uptime(time.monotonic() - START_TIME)}`")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}info(?:\s+(.+))?$"))
     async def cmd_info(event):
@@ -392,7 +405,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
-        await event.reply(_box("Session Logout", [("Status", "Logging out and removing saved session...")]))
+        await _reply_temp(event,_box("Session Logout", [("Status", "Logging out and removing saved session...")]))
         await stop_session_for_user(owner_key, delete_db=True)
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}spam(?:\s+(.+))?$"))
@@ -403,7 +416,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         raw = (event.pattern_match.group(1) or "").strip()
         parts = raw.split()
         if len(parts) < 2 or not parts[0].isdigit():
-            await event.reply("Usage: `.spam <count> [chatid] <message> [@username]`")
+            await _reply_temp(event,"Usage: `.spam <count> [chatid] <message> [@username]`")
             return
 
         count = min(int(parts[0]), 200)
@@ -415,7 +428,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         text = " ".join(parts[idx:]).strip()
         if not text:
-            await event.reply("⚠️ Message text missing hai.")
+            await _reply_temp(event,"⚠️ Message text missing hai.")
             return
 
         async def _run_spam():
@@ -432,7 +445,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_spam())
         ACTIVE_TASKS["spam"].append(task)
-        await event.reply(_box("Task Started", [("Mode", "Message delivery"), ("Count", f"`{count}`"), ("Reminder", "Use only with consent; avoid unsolicited bulk messages.")]))
+        await _reply_temp(event,_box("Task Started", [("Mode", "Message delivery"), ("Count", f"`{count}`"), ("Reminder", "Use only with consent; avoid unsolicited bulk messages.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}tspam(?:\s+(.+))?$"))
     async def cmd_tspam(event):
@@ -442,7 +455,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         raw = (event.pattern_match.group(1) or "").strip()
         parts = raw.split()
         if len(parts) < 3 or not parts[0].isdigit():
-            await event.reply("Usage: `.tspam <time> [chatid/@username] <count> <message>`")
+            await _reply_temp(event,"Usage: `.tspam <time> [chatid/@username] <count> <message>`")
             return
 
         delay = max(1, int(parts[0]))
@@ -453,13 +466,13 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             idx += 1
 
         if idx >= len(parts) or not parts[idx].isdigit():
-            await event.reply("⚠️ `<count>` integer hona chahiye.")
+            await _reply_temp(event,"⚠️ `<count>` integer hona chahiye.")
             return
 
         count = min(int(parts[idx]), 200)
         text = " ".join(parts[idx + 1 :]).strip()
         if not text:
-            await event.reply("⚠️ Message missing hai.")
+            await _reply_temp(event,"⚠️ Message missing hai.")
             return
 
         async def _run_tspam():
@@ -475,7 +488,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_tspam())
         ACTIVE_TASKS["spam"].append(task)
-        await event.reply(_box("Scheduled Task", [("Count", f"`{count}`"), ("Interval", f"`{delay}s`"), ("Reminder", "Use only for opt-in notifications.")]))
+        await _reply_temp(event,_box("Scheduled Task", [("Count", f"`{count}`"), ("Interval", f"`{delay}s`"), ("Reminder", "Use only for opt-in notifications.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopspam(?:\s+(.+))?$"))
     async def cmd_stopspam(event):
@@ -488,7 +501,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 t.cancel()
                 cancelled += 1
         ACTIVE_TASKS["spam"] = [t for t in ACTIVE_TASKS["spam"] if not t.done()]
-        await event.reply(f"🛑 Stopped `{cancelled}` spam task(s).")
+        await _reply_temp(event,f"🛑 Stopped `{cancelled}` spam task(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:raid|rd)(?:\s+(.+))?$"))
     async def cmd_raid(event):
@@ -497,7 +510,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         parts = (event.pattern_match.group(1) or "").strip().split()
         if not parts or not parts[0].isdigit():
-            await event.reply("Usage: `.raid <count> [chatid] [@username]`")
+            await _reply_temp(event,"Usage: `.raid <count> [chatid] [@username]`")
             return
 
         count = min(int(parts[0]), 200)
@@ -548,7 +561,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_raid())
         ACTIVE_TASKS["raid"].append(task)
-        await event.reply(_box("Content Sequence", [("Count", f"`{count}`"), ("Source", "Configured text pool"), ("Reminder", "Do not target or disrupt other users.")]))
+        await _reply_temp(event,_box("Content Sequence", [("Count", f"`{count}`"), ("Source", "Configured text pool"), ("Reminder", "Do not target or disrupt other users.")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopraid(?:\s+(.+))?$"))
     async def cmd_stopraid(event):
@@ -561,7 +574,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 t.cancel()
                 cancelled += 1
         ACTIVE_TASKS["raid"] = [t for t in ACTIVE_TASKS["raid"] if not t.done()]
-        await event.reply(f"🛑 Stopped `{cancelled}` raid task(s).")
+        await _reply_temp(event,f"🛑 Stopped `{cancelled}` raid task(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:sraid|srd)(?:\s+(.+))?$"))
     async def cmd_sraid(event):
@@ -570,7 +583,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         parts = (event.pattern_match.group(1) or "").strip().split()
         if not parts or not parts[0].isdigit():
-            await event.reply("Usage: `.sraid <count> [username/userid]`")
+            await _reply_temp(event,"Usage: `.sraid <count> [username/userid]`")
             return
         count = min(int(parts[0]), 200)
         target_arg = parts[1] if len(parts) > 1 else None
@@ -597,7 +610,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 pass
 
         SRAID_TASKS[chat_id] = asyncio.create_task(_run_sraid())
-        await event.reply(_box("Shayari Sequence", [("Count", f"`{count}`"), ("Source", "Shayari pool")]))
+        await _reply_temp(event,_box("Shayari Sequence", [("Count", f"`{count}`"), ("Source", "Shayari pool")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopsraid(?:\s|$)"))
     async def cmd_stopsraid(event):
@@ -607,9 +620,9 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         task = SRAID_TASKS.pop(event.chat_id, None)
         if task and not task.done():
             task.cancel()
-            await event.reply("🛑 Shayari raid stopped.")
+            await _reply_temp(event,"🛑 Shayari raid stopped.")
         else:
-            await event.reply("ℹ️ Koi active shayari raid nahi mila.")
+            await _reply_temp(event,"ℹ️ Koi active shayari raid nahi mila.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:replyraid|replyrd|sreplyrd)(?:\s+(.+))?$"))
     async def cmd_replyraid_on(event):
@@ -632,7 +645,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         target = await _resolve_target_user(client, event, target_arg)
         if not target:
-            await event.reply("⚠️ User par reply karein ya username/ID dein. Usage: `.replyraid <count> [@user/ID]`")
+            await _reply_temp(event,"⚠️ User par reply karein ya username/ID dein. Usage: `.replyraid <count> [@user/ID]`")
             return
 
         key = (event.chat_id, target.id)
@@ -640,7 +653,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         REPLY_RAID_TARGETS[key] = limit_count
         REPLY_RAID_TAGS[key] = tag
         count_label = f"`{limit_count}` messages" if limit_count is not None else "Unlimited"
-        await event.reply(
+        await _reply_temp(event,
             _box(
                 "Reply Raid",
                 [("Target", tag), ("Messages", count_label), ("Stop With", f"`{CMD_PREFIX or '.'}dreplyraid`")],
@@ -656,12 +669,12 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         target = await _resolve_target_user(client, event, arg)
         if not target:
-            await event.reply(_box("Reply Raid", [("Status", "Please reply to a user or provide `@username` / ID.")]))
+            await _reply_temp(event,_box("Reply Raid", [("Status", "Please reply to a user or provide `@username` / ID.")]))
             return
         key = (event.chat_id, target.id)
         REPLY_RAID_TARGETS.pop(key, None)
         REPLY_RAID_TAGS.pop(key, None)
-        await event.reply(
+        await _reply_temp(event,
             _box("Reply Raid Stopped", [("Target", _format_user_tag(target)), ("Status", "Disabled")]),
             link_preview=False,
         )
@@ -674,7 +687,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         raw = (event.pattern_match.group(1) or "").strip()
         target = await _resolve_target_user(client, event, raw)
         if not target:
-            await event.reply(
+            await _reply_temp(event,
                 _box("Auto-React", [("Status", "Reply to a user or mention `@username` with an emoji.")], f"Usage: `{CMD_PREFIX or '.'}ar 🤣`")
             )
             return
@@ -691,7 +704,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         key = (event.chat_id, target.id)
         AUTO_REACT_TARGETS[key] = emoji
-        await event.reply(
+        await _reply_temp(event,
             _box(
                 "Auto-React",
                 [
@@ -713,7 +726,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if target:
             key = (event.chat_id, target.id)
             AUTO_REACT_TARGETS.pop(key, None)
-            await event.reply(
+            await _reply_temp(event,
                 _box("Auto-React Stopped", [("Target", f"{_format_user_tag(target)} (`{target.id}`)"), ("Status", "Disabled")]),
                 link_preview=False,
             )
@@ -722,7 +735,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         chat_keys = [k for k in AUTO_REACT_TARGETS if k[0] == event.chat_id]
         for k in chat_keys:
             AUTO_REACT_TARGETS.pop(k, None)
-        await event.reply(
+        await _reply_temp(event,
             _box("Auto-React Stopped", [("Chat Targets Cleared", f"`{len(chat_keys)}`"), ("Status", "Disabled")])
         )
 
@@ -789,7 +802,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
         task = asyncio.create_task(_run_tagall())
         ACTIVE_TASKS["tagall"].append(task)
-        await event.reply(
+        await _reply_temp(event,
             _box(
                 "Tagall Started",
                 [("Style", "Small Caps"), ("Lines", "Friendly Tagall"), ("Stop With", f"`{CMD_PREFIX or '.'}stoptagall`")],
@@ -807,7 +820,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 t.cancel()
                 cancelled += 1
         ACTIVE_TASKS["tagall"] = [t for t in ACTIVE_TASKS["tagall"] if not t.done()]
-        await event.reply(f"🛑 Stopped `{cancelled}` tagall task(s).")
+        await _reply_temp(event,f"🛑 Stopped `{cancelled}` tagall task(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}setwlcm(?:\s+(.+))?$"))
     async def cmd_setwlcm(event):
@@ -816,10 +829,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         msg = (event.pattern_match.group(1) or "").strip()
         if not msg:
-            await event.reply("Usage: `.setwlcm <message>`")
+            await _reply_temp(event,"Usage: `.setwlcm <message>`")
             return
         WELCOME_MSG[event.chat_id] = msg
-        await event.reply(_box("Welcome Settings", [("Status", "Enabled"), ("Scope", "Current group")]))
+        await _reply_temp(event,_box("Welcome Settings", [("Status", "Enabled"), ("Scope", "Current group")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}stopwlcm(?:\s|$)"))
     async def cmd_stopwlcm(event):
@@ -827,7 +840,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         WELCOME_MSG.pop(event.chat_id, None)
-        await event.reply(_box("Welcome Settings", [("Status", "Disabled")]))
+        await _reply_temp(event,_box("Welcome Settings", [("Status", "Disabled")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}wlcmmssg(?:\s|$)"))
     async def cmd_wlcmmssg(event):
@@ -852,14 +865,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username` dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username` dein.")
             return
         try:
             rights = ChatBannedRights(until_date=None, view_messages=True)
             await client(EditBannedRequest(event.chat_id, user.id, rights))
-            await event.reply(f"🚫 Banned `{user.id}`.")
+            await _reply_temp(event,f"🚫 Banned `{user.id}`.")
         except Exception as exc:
-            await event.reply(f"❌ Ban failed: `{exc}`")
+            await _reply_temp(event,f"❌ Ban failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}unban(?:\s+(.+))?$"))
     async def cmd_unban(event):
@@ -869,14 +882,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username` dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username` dein.")
             return
         try:
             rights = ChatBannedRights(until_date=None, view_messages=False)
             await client(EditBannedRequest(event.chat_id, user.id, rights))
-            await event.reply(f"✅ Unbanned `{user.id}`.")
+            await _reply_temp(event,f"✅ Unbanned `{user.id}`.")
         except Exception as exc:
-            await event.reply(f"❌ Unban failed: `{exc}`")
+            await _reply_temp(event,f"❌ Unban failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}mute(?:\s+(.+))?$"))
     async def cmd_mute(event):
@@ -888,14 +901,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         dur_arg = next((p for p in parts if re.fullmatch(r"\d+[smhdSMHD]", p)), None)
         user = await _resolve_target_user(client, event, user_arg)
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username` dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username` dein.")
             return
         _, rights = _parse_duration(dur_arg)
         try:
             await client(EditBannedRequest(event.chat_id, user.id, rights))
-            await event.reply(f"🔇 Muted `{user.id}`" + (f" for `{dur_arg}`." if dur_arg else "."))
+            await _reply_temp(event,f"🔇 Muted `{user.id}`" + (f" for `{dur_arg}`." if dur_arg else "."))
         except Exception as exc:
-            await event.reply(f"❌ Mute failed: `{exc}`")
+            await _reply_temp(event,f"❌ Mute failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}unmute(?:\s+(.+))?$"))
     async def cmd_unmute(event):
@@ -905,14 +918,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username` dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username` dein.")
             return
         try:
             rights = ChatBannedRights(until_date=None, send_messages=False)
             await client(EditBannedRequest(event.chat_id, user.id, rights))
-            await event.reply(f"🔊 Unmuted `{user.id}`.")
+            await _reply_temp(event,f"🔊 Unmuted `{user.id}`.")
         except Exception as exc:
-            await event.reply(f"❌ Unmute failed: `{exc}`")
+            await _reply_temp(event,f"❌ Unmute failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}kick(?:\s+(.+))?$"))
     async def cmd_kick(event):
@@ -922,13 +935,13 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         user = await _resolve_target_user(client, event, arg)
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username` dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username` dein.")
             return
         try:
             await client.kick_participant(event.chat_id, user.id)
-            await event.reply(f"👢 Kicked `{user.id}`.")
+            await _reply_temp(event,f"👢 Kicked `{user.id}`.")
         except Exception as exc:
-            await event.reply(f"❌ Kick failed: `{exc}`")
+            await _reply_temp(event,f"❌ Kick failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}clear(?:\s+(\d+))?$"))
     async def cmd_clear(event):
@@ -938,7 +951,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         count = min(int(event.pattern_match.group(1) or "10"), 100)
         ids = [m.id async for m in client.iter_messages(event.chat_id, limit=count + 1)]
         await client.delete_messages(event.chat_id, ids)
-        done = await event.reply(f"🧹 Deleted `{len(ids)}` messages.")
+        done = await _reply_temp(event,f"🧹 Deleted `{len(ids)}` messages.")
         await asyncio.sleep(2)
         await done.delete()
 
@@ -958,7 +971,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 await asyncio.sleep(0.3)
             except Exception:
                 pass
-        await event.reply(f"🗑️ Removed `{removed}` members.")
+        await _reply_temp(event,f"🗑️ Removed `{removed}` members.")
 
     @client.on(events.NewMessage(pattern=rf"^/invall(?:\s+(.+))?$"))
     async def cmd_invall(event):
@@ -967,7 +980,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         src = (event.pattern_match.group(1) or "").strip()
         if not src:
-            await event.reply("Usage: `/invall <group_link/@username>`")
+            await _reply_temp(event,"Usage: `/invall <group_link/@username>`")
             return
         added = 0
         try:
@@ -982,9 +995,9 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                     await asyncio.sleep(1.0)
                 except Exception:
                     pass
-            await event.reply(f"➕ Added `{added}` members.")
+            await _reply_temp(event,f"➕ Added `{added}` members.")
         except Exception as exc:
-            await event.reply(f"❌ Invall failed: `{exc}`")
+            await _reply_temp(event,f"❌ Invall failed: `{exc}`")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}add(?:\s+(.+))?$"))
     async def cmd_add(event):
@@ -993,7 +1006,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         raw = (event.pattern_match.group(1) or "").strip().split()
         if not raw:
-            await event.reply("Usage: `.add @username1 [@username2 ...]`")
+            await _reply_temp(event,"Usage: `.add @username1 [@username2 ...]`")
             return
         dst_entity = await client.get_input_entity(event.chat_id)
         added = 0
@@ -1005,7 +1018,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 await asyncio.sleep(0.7)
             except Exception:
                 pass
-        await event.reply(f"➕ Added `{added}/{len(raw)}` user(s).")
+        await _reply_temp(event,f"➕ Added `{added}/{len(raw)}` user(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}joke(?:\s|$)"))
     async def cmd_joke(event):
@@ -1101,10 +1114,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         uname = (event.pattern_match.group(1) or "").strip().lstrip("@")
         if not uname:
-            await event.reply("Usage: `.changeowner @username`")
+            await _reply_temp(event,"Usage: `.changeowner @username`")
             return
         store.set_setting(f"owner_name:{owner_key}", uname)
-        await event.reply(f"✅ Owner updated to `@{uname}`.")
+        await _reply_temp(event,f"✅ Owner updated to `@{uname}`.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}setemoji(?:\s+(.+))?$"))
     async def cmd_setemoji(event):
@@ -1113,11 +1126,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         val = (event.pattern_match.group(1) or "").strip()
         if not val:
-            await event.reply("Usage: `.setemoji <emoji>` or `.setemoji off`")
+            await _reply_temp(event,"Usage: `.setemoji <emoji>` or `.setemoji off`")
             return
         new_val = "" if val.lower() == "off" else val.split()[0]
         store.set_setting(f"ping_emoji:{owner_key}", new_val)
-        await event.reply("✅ Custom ping emoji removed." if not new_val else f"✅ Ping emoji set to `{new_val}`.")
+        await _reply_temp(event,"✅ Custom ping emoji removed." if not new_val else f"✅ Ping emoji set to `{new_val}`.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}clone(?:\s+(.+))?$"))
     async def cmd_clone(event):
@@ -1127,7 +1140,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         arg = event.pattern_match.group(1)
         target = await _resolve_target_user(client, event, arg)
         if not target:
-            await event.reply(_box("Profile Clone", [("Status", "Reply to a user or provide `@username` / ID.")]))
+            await _reply_temp(event,_box("Profile Clone", [("Status", "Reply to a user or provide `@username` / ID.")]))
             return
         try:
             me = await client.get_me()
@@ -1169,7 +1182,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             existing_bak = store.get_profile_backup(owner_key) or {}
             existing_bak["cloned_photo_ids"] = cloned_photo_ids
             store.save_profile_backup(owner_key, existing_bak)
-            await event.reply(
+            await _reply_temp(event,
                 _box(
                     "Profile Cloned",
                     [
@@ -1182,7 +1195,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 link_preview=False,
             )
         except Exception as exc:
-            await event.reply(_box("Clone Failed", [("Error", f"`{exc}`")]))
+            await _reply_temp(event,_box("Clone Failed", [("Error", f"`{exc}`")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:dclone|rmclone)(?:\s|$)"))
     async def cmd_dclone(event):
@@ -1191,7 +1204,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         backup = store.get_profile_backup(owner_key)
         if not backup:
-            await event.reply(_box("Restore Profile", [("Status", "No saved profile backup found.")]))
+            await _reply_temp(event,_box("Restore Profile", [("Status", "No saved profile backup found.")]))
             return
         try:
             await client(
@@ -1229,7 +1242,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             if to_delete:
                 await client(DeletePhotosRequest(id=to_delete))
                 photo_removed = True
-            restore_msg = await event.reply(
+            await _reply_temp(event,
                 _box(
                     "Profile Restored",
                     [
@@ -1238,13 +1251,8 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                     ],
                 )
             )
-            await asyncio.sleep(5)
-            try:
-                await restore_msg.delete()
-            except Exception:
-                logger.debug("Could not auto-delete profile restore notice", exc_info=True)
         except Exception as exc:
-            await event.reply(_box("Restore Failed", [("Error", f"`{exc}`")]))
+            await _reply_temp(event,_box("Restore Failed", [("Error", f"`{exc}`")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}addsudo(?:\s+(.+))?$"))
     async def cmd_addsudo(event):
@@ -1253,10 +1261,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         user = await _resolve_target_user(client, event, event.pattern_match.group(1))
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username`/ID dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username`/ID dein.")
             return
         SUDO_USERS.add(user.id)
-        await event.reply(f"🔧 Added `{user.id}` to sudo.")
+        await _reply_temp(event,f"🔧 Added `{user.id}` to sudo.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}rmsudo(?:\s+(.+))?$"))
     async def cmd_rmsudo(event):
@@ -1265,10 +1273,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         user = await _resolve_target_user(client, event, event.pattern_match.group(1))
         if not user:
-            await event.reply("⚠️ User par reply karein ya `@username`/ID dein.")
+            await _reply_temp(event,"⚠️ User par reply karein ya `@username`/ID dein.")
             return
         SUDO_USERS.discard(user.id)
-        await event.reply(f"🗑️ Removed `{user.id}` from sudo.")
+        await _reply_temp(event,f"🗑️ Removed `{user.id}` from sudo.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}activeusers(?:\s|$)"))
     async def cmd_activeusers(event):
@@ -1290,11 +1298,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         if not event.is_reply:
-            await event.reply("⚠️ Jis message/media ko save karna hai uspar reply karein.")
+            await _reply_temp(event,"⚠️ Jis message/media ko save karna hai uspar reply karein.")
             return
         rep = await event.get_reply_message()
         await client.send_message("me", rep)
-        await event.reply("💾 Saved to Saved Messages.")
+        await _reply_temp(event,"💾 Saved to Saved Messages.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}broadcast(?:\s+(.+))?$"))
     async def cmd_broadcast(event):
@@ -1303,7 +1311,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         msg = (event.pattern_match.group(1) or "").strip()
         if not msg:
-            await event.reply("Usage: `.broadcast <message>`")
+            await _reply_temp(event,"Usage: `.broadcast <message>`")
             return
         sent = 0
         async for dlg in client.iter_dialogs(limit=100):
@@ -1314,7 +1322,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                     await asyncio.sleep(0.4)
                 except Exception:
                     pass
-        await event.reply(f"📢 Broadcast sent to `{sent}` group(s).")
+        await _reply_temp(event,f"📢 Broadcast sent to `{sent}` group(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}antisafe(?:\s+(on|off))?$"))
     async def cmd_antisafe(event):
@@ -1323,10 +1331,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         mode = (event.pattern_match.group(1) or "").lower()
         if mode not in ("on", "off"):
-            await event.reply("Usage: `.antisafe on|off`")
+            await _reply_temp(event,"Usage: `.antisafe on|off`")
             return
         ANTISAFE_ENABLED[owner_key] = mode == "on"
-        await event.reply(f"🛡️ AntiSafe `{mode}`.")
+        await _reply_temp(event,f"🛡️ AntiSafe `{mode}`.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}approve(?:\s|$)"))
     async def cmd_approve(event):
@@ -1334,10 +1342,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         if not event.is_private:
-            await event.reply("⚠️ Ye command DM mein use karein.")
+            await _reply_temp(event,"⚠️ Ye command DM mein use karein.")
             return
         APPROVED_DMS.add((owner_key, event.chat_id))
-        await event.reply("✅ DM approved.")
+        await _reply_temp(event,"✅ DM approved.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}setraid(?:\s+(.+))?$"))
     async def cmd_setraid(event):
@@ -1346,10 +1354,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         link = (event.pattern_match.group(1) or "").strip()
         if not link:
-            await event.reply("Usage: `.setraid <channel_link>`")
+            await _reply_temp(event,"Usage: `.setraid <channel_link>`")
             return
         store.set_setting(f"craid_src:{owner_key}", link)
-        await event.reply(f"✅ CRAID source set to `{link}`.")
+        await _reply_temp(event,f"✅ CRAID source set to `{link}`.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}craid(?:\s+(\d+))?$"))
     async def cmd_craid(event):
@@ -1359,17 +1367,17 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         count = min(int(event.pattern_match.group(1) or "10"), 100)
         src = store.get_setting(f"craid_src:{owner_key}", "")
         if not src:
-            await event.reply("⚠️ Pehle `.setraid <channel_link>` set karein.")
+            await _reply_temp(event,"⚠️ Pehle `.setraid <channel_link>` set karein.")
             return
         reply_to = event.reply_to_msg_id
         msgs = [m.text async for m in client.iter_messages(src, limit=count) if m.text]
         if not msgs:
-            await event.reply("⚠️ Source channel mein text messages nahi mile.")
+            await _reply_temp(event,"⚠️ Source channel mein text messages nahi mile.")
             return
         for txt in msgs:
             await client.send_message(event.chat_id, txt, reply_to=reply_to)
             await asyncio.sleep(0.5)
-        await event.reply(f"⚡ CRAID sent `{len(msgs)}` message(s).")
+        await _reply_temp(event,f"⚡ CRAID sent `{len(msgs)}` message(s).")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}autoreply(?:\s+(.+))?$"))
     async def cmd_autoreply_on(event):
@@ -1378,10 +1386,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         msg = (event.pattern_match.group(1) or "").strip()
         if not msg:
-            await event.reply("Usage: `.autoreply <message>`")
+            await _reply_temp(event,"Usage: `.autoreply <message>`")
             return
         AUTOREPLY_MSG[owner_key] = msg
-        await event.reply(_box("AutoReply", [("Status", "Enabled"), ("Trigger", "When you are mentioned")]))
+        await _reply_temp(event,_box("AutoReply", [("Status", "Enabled"), ("Trigger", "When you are mentioned")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}dautoreply(?:\s|$)"))
     async def cmd_autoreply_off(event):
@@ -1389,7 +1397,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         AUTOREPLY_MSG.pop(owner_key, None)
-        await event.reply(_box("AutoReply", [("Status", "Disabled")]))
+        await _reply_temp(event,_box("AutoReply", [("Status", "Disabled")]))
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}clearall(?:\s+(confirm))?$"))
     async def cmd_clearall(event):
@@ -1399,16 +1407,16 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         conf = (event.pattern_match.group(1) or "").lower()
         if conf != "confirm":
             PENDING_CLEARALL[event.chat_id] = time.time() + 60
-            await event.reply("⚠️ 60s ke andar `.clearall confirm` bhejein history clear karne ke liye.")
+            await _reply_temp(event,"⚠️ 60s ke andar `.clearall confirm` bhejein history clear karne ke liye.")
             return
         exp = PENDING_CLEARALL.get(event.chat_id, 0)
         if time.time() > exp:
-            await event.reply("⚠️ Confirmation expire ho gaya. Dobara `.clearall` bhejein.")
+            await _reply_temp(event,"⚠️ Confirmation expire ho gaya. Dobara `.clearall` bhejein.")
             return
         PENDING_CLEARALL.pop(event.chat_id, None)
         ids = [m.id async for m in client.iter_messages(event.chat_id, from_user="me", limit=200)]
         await client.delete_messages(event.chat_id, ids)
-        await event.reply(f"☢️ Deleted `{len(ids)}` of your messages.")
+        await _reply_temp(event,f"☢️ Deleted `{len(ids)}` of your messages.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}zup(?:\s|$)"))
     async def cmd_zup(event):
@@ -1416,7 +1424,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         if not _is_authorized(event.sender_id, self_id):
             return
         ZUP_STATUS[owner_key] = not ZUP_STATUS.get(owner_key, False)
-        await event.reply(f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
+        await _reply_temp(event,f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
 
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
@@ -1481,7 +1489,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             for idx in range(send_times):
                 line = store.get_random_item("replyraid") or store.get_random_item("raid")
                 if line:
-                    await event.reply(f"{tag} {line}".strip(), link_preview=False)
+                    await _reply_temp(event,f"{tag} {line}".strip(), link_preview=False)
                 if idx + 1 < send_times:
                     await asyncio.sleep(0.35)
 
@@ -1492,13 +1500,13 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         # 4. AntiSafe DM Hold
         if event.is_private and ANTISAFE_ENABLED.get(owner_key):
             if (owner_key, event.chat_id) not in APPROVED_DMS:
-                await event.reply("🛡️ AntiSafe active: Owner ke approve karne tak DMs hold par hain.")
+                await _reply_temp(event,"🛡️ AntiSafe active: Owner ke approve karne tak DMs hold par hain.")
                 return
 
         # 5. Mention AutoReply
         ar_txt = AUTOREPLY_MSG.get(owner_key)
         if ar_txt and event.mentioned:
-            await event.reply(ar_txt)
+            await _reply_temp(event,ar_txt)
 
 
 async def start_session_for_user(tg_user_id: int, session_string: str) -> bool:
