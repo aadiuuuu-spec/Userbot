@@ -259,7 +259,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     # Register first so the animation finishes before the matching command handler runs.
     client.add_event_handler(
         command_processing_animation,
-        events.NewMessage(pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\\s|$)"),
+        events.NewMessage(pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\s|$)"),
     )
 
     # ==========================================
