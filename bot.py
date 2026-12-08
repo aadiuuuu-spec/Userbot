@@ -128,11 +128,16 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ᴄᴇɴᴛʀᴇ</b>\n"
+        "<b>✦ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\\n"
+        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐂𝐄𝐍𝐓𝐑𝐄</b>\\n"
+        "<i>PERSONAL CONTROL INTERFACE</i>\\n\\n"
         "<blockquote>"
-        "ᴄʜᴏᴏꜱᴇ ᴀ ᴄᴀᴛᴇɢᴏʀʏ ᴛᴏ ᴠɪᴇᴡ ᴄᴏᴍᴍᴀɴᴅꜱ.\n"
-        "ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡɪᴛʜ ᴘᴇʀᴍɪꜱꜱɪᴏɴ."
-        "</blockquote>"
+        "Browse the command library by category.\\n"
+        "Every command includes its purpose and usage example."
+        "</blockquote>\\n"
+        "<b>◈ SELECT A CATEGORY</b>\\n"
+        "<i>Use tools only in chats and accounts you are authorised to manage.</i>"
     )
 
 
@@ -224,16 +229,27 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "Command not found.", "cmd:back"
+        return "<b>✦ COMMAND UNAVAILABLE</b>\\nThis entry could not be found.", "cmd:back"
+
     item = commands[index]
+    command = html.escape(item["command"])
+    description = html.escape(item["explanation"])
     text = (
-        f"<b>{html.escape(item['command'])}</b>\n"
-        f"<code>{html.escape(item['command'])}</code>\n\n"
-        f"<b>DESCRIPTION</b>\n{html.escape(item['explanation'])}"
+        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\\n\\n"
+        f"<blockquote><b>{command}</b></blockquote>\\n"
+        "<b>◈ DESCRIPTION</b>\\n"
+        f"{description}"
     )
     if item["example"]:
-        text += f"\n\n<b>EXAMPLE</b>\n<code>{html.escape(item['example'])}</code>"
-    text += "\n\n<i>Use only in chats where you have permission.</i>"
+        text += (
+            "\\n\\n<b>⌁ USAGE EXAMPLE</b>\\n"
+            f"<code>{html.escape(item['example'])}</code>"
+        )
+    text += (
+        "\\n\\n<b>━━━━━━━━━━━━━━━━━━━━</b>\\n"
+        "<i>Use this command only where you have permission.</i>"
+    )
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
