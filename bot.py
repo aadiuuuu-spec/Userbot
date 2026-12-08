@@ -151,13 +151,13 @@ def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     # Parse command, explanation, optional example, and optional note separately.
     # This keeps notes such as the .tspam interval warning out of the code block.
     pattern = re.compile(
-        r"(?:^|\\n)\\s*\\d+\\.\\s*Command\\s*\\n"
-        r"([./][^\\n]+)\\s*\\n\\s*\\n"
-        r"(?:📝\\s*Explanation|Purpose)\\s*\\n?"
+        r"(?:^|\n)\s*\d+\.\s*Command\s*\n"
+        r"([./][^\n]+)\s*\n\s*\n"
+        r"(?:📝\s*Explanation|Purpose)\s*\n?"
         r"(.*?)"
-        r"(?:\\n\\s*\\n(?:💡\\s*Example|Example)\\s*\\n?(.*?))?"
-        r"(?:\\n\\s*\\n(?:⚠️\\s*)?Note\\s*\\n?(.*?))?"
-        r"(?=\\n\\s*\\n\\d+\\.\\s*Command|\\n\\s*\\n↩️|\\Z)",
+        r"(?:\n\s*\n(?:💡\s*Example|Example)\s*\n?(.*?))?"
+        r"(?:\n\s*\n(?:⚠️\s*)?Note\s*\n?(.*?))?"
+        r"(?=\n\s*\n\d+\.\s*Command|\n\s*\n↩️|\Z)",
         re.S,
     )
     for match in pattern.finditer(source):
@@ -173,7 +173,7 @@ def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     if not entries:
         for line in source.splitlines():
             line = line.strip()
-            match = re.match(r"([./][^\\s—]+(?:\\s+<[^>]+>)?)\\s+—\\s+(.+)", line)
+            match = re.match(r"([./][^\s—]+(?:\s+<[^>]+>)?)\s+—\s+(.+)", line)
             if match:
                 entries.append({
                     "command": match.group(1).strip(),
@@ -232,30 +232,30 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>✦ COMMAND UNAVAILABLE</b>\\nThis entry could not be found.", "cmd:back"
+        return "<b>✦ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\\n\\n"
-        f"<blockquote><b>{command}</b></blockquote>\\n"
-        "<b>◈ DESCRIPTION</b>\\n"
+        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
+        f"<blockquote><b>{command}</b></blockquote>\n"
+        "<b>◈ DESCRIPTION</b>\n"
         f"{description}"
     )
     if item.get("example"):
         text += (
-            "\\n\\n<b>⌁ USAGE EXAMPLE</b>\\n"
+            "\n\n<b>⌁ USAGE EXAMPLE</b>\n"
             f"<code>{html.escape(item['example'])}</code>"
         )
     if item.get("note"):
         text += (
-            "\\n\\n<b>⚠️ NOTE</b>\\n"
+            "\n\n<b>⚠️ NOTE</b>\n"
             f"{html.escape(item['note'])}"
         )
     text += (
-        "\\n\\n<b>━━━━━━━━━━━━━━━━━━━━</b>\\n"
+        "\n\n<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
         "<i>Use this command only where you have permission.</i>"
     )
     group_key = next(
