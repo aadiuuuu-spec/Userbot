@@ -229,25 +229,25 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>✦ COMMAND UNAVAILABLE</b>\\nThis entry could not be found.", "cmd:back"
+        return "<b>✦ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\\n\\n"
-        f"<blockquote><b>{command}</b></blockquote>\\n"
-        "<b>◈ DESCRIPTION</b>\\n"
+        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
+        f"<blockquote><b>{command}</b></blockquote>\n"
+        "<b>◈ DESCRIPTION</b>\n"
         f"{description}"
     )
     if item["example"]:
         text += (
-            "\\n\\n<b>⌁ USAGE EXAMPLE</b>\\n"
+            "\n\n<b>⌁ USAGE EXAMPLE</b>\n"
             f"<code>{html.escape(item['example'])}</code>"
         )
     text += (
-        "\\n\\n<b>━━━━━━━━━━━━━━━━━━━━</b>\\n"
+        "\n\n<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
         "<i>Use this command only where you have permission.</i>"
     )
     group_key = next(
