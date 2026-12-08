@@ -78,12 +78,12 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
     return (
-        "<b>WELCOME TO AADI USERBOT</b>\\n"
-        "<blockquote>◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\\n"
-        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\\n"
-        "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\\n"
-        f"<i>Hey, {name} ✨</i>\\n"
-        "<i>Enjoy a smooth and powerful Telegram experience with Aadi Userbot.</i>\\n"
+        "<b>WELCOME TO AADI USERBOT</b>\n"
+        "<blockquote>◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
+        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
+        "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\n"
+        f"<i>Hey, {name} ✨</i>\n"
+        "<i>Enjoy a smooth and powerful Telegram experience with Aadi Userbot.</i>\n"
         "<i>ᴘᴏᴡᴇʀᴇᴅ ʙʏ — 𝐀𝐀𝐃𝐈</i>"
     )
 
