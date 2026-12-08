@@ -78,16 +78,14 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
     return (
-        "<b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\n"
-        "<blockquote>"
-        "ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ\n"
-        "⚡ ᴀᴄᴄᴏᴜɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
-        "✦ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴛᴏᴏʟꜱ"
-        "</blockquote>"
-        f"<i>ᴡᴇʟᴄᴏᴍᴇ, {name}.</i>\n"
-        "<i>ᴄʜᴏᴏꜱᴇ ᴀɴ ᴏᴘᴛɪᴏɴ ʙᴇʟᴏᴡ.</i>"
+        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
+        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
+        "<blockquote>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
+        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
+        "◈ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\n"
+        f"<i>ᴡᴇʟᴄᴏᴍᴇ, {name}</i>\n"
+        "<i>ꜱᴇʟᴇᴄᴛ ᴀɴ ᴏᴘᴛɪᴏɴ ᴛᴏ ᴄᴏɴᴛɪɴᴜᴇ.</i>"
     )
-
 
 COMMAND_GROUPS = {
     "messaging": ("📨 ᴍᴇꜱꜱᴀɢɪɴɢ & ᴄᴏɴᴛᴇɴᴛ", ["spam", "tspam", "raid", "sraid", "replyraid", "craid", "broadcast"]),
@@ -128,18 +126,15 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>✦ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
+        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
         "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐂𝐄𝐍𝐓𝐑𝐄</b>\n"
+        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐋𝐈𝐁𝐑𝐀𝐑𝐘</b>\n"
         "<i>PERSONAL CONTROL INTERFACE</i>\n\n"
-        "<blockquote>"
-        "Browse the command library by category.\n"
-        "Every command includes its purpose and usage example."
-        "</blockquote>\n"
+        "<blockquote>Browse tools by category.\n"
+        "Open any command to view its syntax, purpose and example.</blockquote>\n"
         "<b>◈ SELECT A CATEGORY</b>\n"
-        "<i>Use tools only in chats and accounts you are authorised to manage.</i>"
+        "<i>Only use commands where you have permission.</i>"
     )
-
 
 def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     entry = CATEGORIES.get(category_key)
@@ -232,13 +227,13 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>✦ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
+        return "<b>◼ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>✦ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
+        "<b>◼ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
         "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
         f"<blockquote><b>{command}</b></blockquote>\n"
         "<b>◈ DESCRIPTION</b>\n"
