@@ -234,7 +234,8 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     # Spam and raid command families are intentionally excluded.
     excluded_animation_commands = {
         "spam", "tspam", "stopspam",
-        "raid", "rd", "sraid", "srd", "craid", "replyraid", "dreplyraid"
+        "raid", "rd", "sraid", "srd", "craid", "replyraid", "dreplyraid",
+        "rocket", "launch", "scan", "hack", "glitch", "matrix", "bomb", "loading", "heart", "love", "flip", "duck", "kitty", "catnap", "cat", "bunny", "drama", "pacman"
     }
     command_emojis = ("💞", "💕", "💖", "💗", "🦋", "❣️", "💀", "✨", "🌸", "⚡")
 
@@ -1063,13 +1064,14 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         item = store.get_random_item("joke") or random.choice(JOKES)
         await event.reply(f"😂 {item}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}flip(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}flip(?:\\s+(.+))?$"))
     async def cmd_flip(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
-        await event.reply(f"🪙 **{random.choice(['Heads', 'Tails'])}!**")
-
+        value = (event.pattern_match.group(1) or "FLIP TEXT").strip()[:180]
+        table = str.maketrans("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "ɐqɔpǝɟƃɥᴉɾʞןɯuodbɹsʇnʌʍxʎz∀𐐒ƆᗡƎℲפHIſ⋊˥WNOԀΌᴚS⊥∩ΛMX⅄Z")
+        await event.reply(value.translate(table)[::-1])
     @client.on(events.NewMessage(pattern=rf"^{pfx}roll(?:\s+(\d+))?$"))
     async def cmd_roll(event):
         self_id = await refresh_self_id()
@@ -1460,6 +1462,108 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         ZUP_STATUS[owner_key] = not ZUP_STATUS.get(owner_key, False)
         await _reply_temp(event,f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
+
+    # Visual fun commands: animations edit one Telegram message in place.
+    async def _visual(event, first, frames, delay=0.65):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id):
+            return
+        msg = await event.reply(first)
+        for frame in frames:
+            try:
+                await msg.edit(frame)
+            except Exception as exc:
+                logger.debug("Visual frame edit skipped: %s", exc)
+                break
+            await asyncio.sleep(delay)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
+    async def cmd_rocket(event):
+        await _visual(event, "🚀 Preparing launch...", ["🚀 Systems online\nFuel check: OK", "🚀 Countdown: 3", "🚀 Countdown: 2", "🚀 Countdown: 1", "🚀 IGNITION! ✦", "🌌 LIFTOFF COMPLETE 🌌"], 0.8)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
+    async def cmd_scan(event):
+        await _visual(event, "╭─ CYBER SCAN ─╮\nInitializing...", ["╭─ CYBER SCAN ─╮\n[■■□□□□□□□□] 20%", "╭─ CYBER SCAN ─╮\n[■■■■□□□□□□] 40%", "╭─ CYBER SCAN ─╮\n[■■■■■■□□□□] 60%", "╭─ CYBER SCAN ─╮\n[■■■■■■■■□□] 80%", "╭─ CYBER SCAN ─╮\n[■■■■■■■■■■] 100%\nDemo simulation only — no systems accessed."], 0.7)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
+    async def cmd_glitch(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        value = (event.pattern_match.group(1) or "GLITCH").strip()[:150]
+        marks = ["̷", "̸", "̴", "̶", "҉"]
+        await event.reply("".join(c + "".join(random.choice(marks) for _ in range(2)) for c in value))
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
+    async def cmd_matrix(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        msg = await event.reply("MATRIX STREAM STARTING...")
+        for _ in range(6):
+            frame = "```\n" + "\n".join("".join(random.choice("01") for _ in range(22)) for _ in range(5)) + "\n```"
+            try: await msg.edit(frame)
+            except Exception: break
+            await asyncio.sleep(0.55)
+        try: await msg.edit("🟢 MATRIX STREAM COMPLETE")
+        except Exception: pass
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
+    async def cmd_bomb(event):
+        await _visual(event, "💣 Cartoon countdown...", ["💣 3...", "💣 2...", "💣 1...", "💥 POP! ✨\nCartoon visual effect only."], 0.85)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
+    async def cmd_loading(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        label = (event.pattern_match.group(1) or "Loading").strip()[:70]
+        msg = await event.reply(label + "\\n[□□□□□□□□□□] 0%")
+        for n in range(1, 11):
+            try: await msg.edit(label + "\\n[" + "■" * n + "□" * (10-n) + f"] {n*10}%")
+            except Exception: break
+            await asyncio.sleep(0.3)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
+    async def cmd_heart(event):
+        await _visual(event, "💗", ["💗", "💓", "💖", "💝", "💜💙💚💛🧡❤️", "💜 💙 💚 💛 🧡 ❤️\n💗 PULSE 💗"], 0.55)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
+    async def cmd_love(event):
+        await _visual(event, "💞", ["❤️", "❤️ 💛\n💚 💙", "❤️ 💛 💚\n💙 💜 🩷", "❤️ 💛 💚 🩵\n💙 💜 🩷 🤍", "❤️ 💛 💚 🩵\n💙 💜 🩷 🤍\nI LOVE YOU 💞"], 0.7)
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
+    async def cmd_pet(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        name = event.raw_text.split()[0].lstrip(CMD_PREFIX or ".").lower()
+        art = {"duck":"  __\\n<(o )___\\n ( ._> /\\n  `---'", "kitty":" /\\_/\\\\n( o.o )\\n > ^ <", "cat":" /\\_/\\\\n( o.o )\\n > ^ <", "catnap":" /\\_/\\\\n(-.- ) zZ\\n > ^ <", "bunny":" (\\\\_/)\\n ( •.•)\\n / >🥕"}
+        await event.reply(art.get(name, art["kitty"]))
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
+    async def cmd_drama(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        raw = event.raw_text or ""
+        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
+        lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
+        if not lines:
+            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
+            return
+        msg = await event.reply("🎭 " + lines[0][:900])
+        for line in lines[1:]:
+            await asyncio.sleep(1.0)
+            try: await msg.edit("🎭 " + line[:900])
+            except Exception: break
+
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
+    async def cmd_pacman(event):
+        self_id = await refresh_self_id()
+        if not _is_authorized(event.sender_id, self_id): return
+        value = (event.pattern_match.group(1) or "PACMAN").strip()[:60]
+        msg = await event.reply("ᗧ · · · · " + value)
+        for n in range(1, len(value) + 1):
+            try: await msg.edit("ᗧ " + "· " * (len(value)-n) + (value[n:] or "✨"))
+            except Exception: break
+            await asyncio.sleep(0.16)
+
 
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
