@@ -1464,7 +1464,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             except Exception as exc:
                 logger.debug("Final text effect edit skipped (%s): %s", title, exc)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
     async def cmd_rocket(event):
         frames = [
             "𝗠𝗜𝗦𝗦𝗜𝗢𝗡 𝗖𝗢𝗡𝗧𝗥𝗢𝗟\n\nPreparing launch sequence  ·  01/04\n[░░░░░░░░░░]  10%",
@@ -1474,7 +1474,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "rocket", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
     async def cmd_scan(event):
         frames = [
             "𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡  ·  𝗦𝗜𝗠𝗨𝗟𝗔𝗧𝗜𝗢𝗡\n\n[░░░░░░░░░░]  Initialising",
@@ -1484,7 +1484,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "scan", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
     async def cmd_glitch(event):
         value = (event.pattern_match.group(1) or "SIGNAL RESTORED").strip()[:65]
         frames = [
@@ -1494,7 +1494,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "glitch", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
     async def cmd_matrix(event):
         frames = [
             "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\n01  10  01  11  00\n░░░░░░░░░░  12%",
@@ -1504,7 +1504,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "matrix", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
     async def cmd_bomb(event):
         frames = [
             "𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\nSomething is on its way...",
@@ -1514,7 +1514,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "surprise", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
     async def cmd_loading(event):
         label = (event.pattern_match.group(1) or "PLEASE WAIT").strip()[:55].upper()
         frames = [
@@ -1525,7 +1525,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "loading", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
     async def cmd_heart(event):
         frames = [
             "𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧\n\n♡  ───────────────",
@@ -1535,7 +1535,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "heart", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
     async def cmd_love(event):
         frames = [
             "𝗦𝗘𝗡𝗧 𝗪𝗜𝗧𝗛 𝗟𝗢𝗩𝗘\n\n♡",
@@ -1545,7 +1545,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ]
         await _send_text_effect(event, "love", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
     async def cmd_pet(event):
         name = (event.raw_text or "").split()[0].lstrip(CMD_PREFIX or ".").lower()
         if name == "duck":
@@ -1556,36 +1556,36 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             frames = ["𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n /\\_/\\", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n( o.o )", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n( =^.^= )  purr."]
         await _send_text_effect(event, "pet", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
     async def cmd_drama(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         raw = event.raw_text or ""
-        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
+        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
         lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
         if not lines:
-            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
+            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
             return
         replied = await event.get_reply_message() if event.is_reply else None
         msg = await client.send_message(
-            event.chat_id, "𝗦𝗖𝗘𝗡𝗘 𝟬𝟭\\n\\n" + lines[0][:850],
+            event.chat_id, "𝗦𝗖𝗘𝗡𝗘 𝟬𝟭\n\n" + lines[0][:850],
             reply_to=replied.id if replied else None, parse_mode=None,
         )
         for index, line in enumerate(lines[1:], start=2):
             await asyncio.sleep(1.0)
             try:
-                await msg.edit(f"𝗦𝗖𝗘𝗡𝗘 {index:02d}\\n\\n{line[:850]}", parse_mode=None)
+                await msg.edit(f"𝗦𝗖𝗘𝗡𝗘 {index:02d}\n\n{line[:850]}", parse_mode=None)
             except Exception:
                 break
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
     async def cmd_pacman(event):
         value = (event.pattern_match.group(1) or "ARCADE MODE").strip()[:60]
         frames = [
-            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n● · · · · ·   {value}",
-            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· ● · · · ·   {value}",
-            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· · ● · · ·   {value}",
-            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· · · ● · ·   {value}\\n\\nLEVEL COMPLETE",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\n● · · · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\n· ● · · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\n· · ● · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\n· · · ● · ·   {value}\n\nLEVEL COMPLETE",
         ]
         await _send_text_effect(event, "pacman", frames)
 
