@@ -20,6 +20,7 @@ from telethon.tl.types import ChatBannedRights, InputPhoto, ReactionEmoji, User
 from config import ADMIN_IDS, API_HASH, API_ID, CMD_PREFIX, OWNER_ID, OWNER_USERNAME, SESSION_STRING
 from data import to_small_caps
 from shayari_store import ShayariStore
+from visual_assets import ensure_visual_asset
 
 logger = logging.getLogger(__name__)
 store = ShayariStore()
@@ -1443,12 +1444,8 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             return
         replied = await event.get_reply_message() if event.is_reply else None
         reply_to = replied.id if replied else None
-        asset_path = os.path.join(
-            os.path.dirname(__file__), "assets", "animations", f"{asset_name}.gif"
-        )
         try:
-            if not os.path.isfile(asset_path):
-                raise FileNotFoundError(asset_path)
+            asset_path = await asyncio.to_thread(ensure_visual_asset, asset_name)
             await client.send_file(
                 event.chat_id, asset_path, caption=caption, reply_to=reply_to,
                 force_document=False, parse_mode=None,
