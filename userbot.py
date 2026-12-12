@@ -1436,17 +1436,18 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ZUP_STATUS[owner_key] = not ZUP_STATUS.get(owner_key, False)
         await _reply_temp(event,f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
 
-    # Native Telegram emoji effects: status card -> standalone emoji -> remove emoji -> completion.
-    # A single emoji in its own message lets Telegram clients play their native animation.
+    # Native Telegram emoji effects: one evolving status message, then one
+    # standalone emoji message, remove it, and finish the status message.
     async def _send_emoji_effect(event, title: str, stages: list[str], emoji: str,
-                                 complete: str, delay: float = 0.85,
-                                 emoji_hold: float = 2.2):
+                                 complete: str, delay: float = 0.82,
+                                 emoji_hold: float = 2.0):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
 
         replied = await event.get_reply_message() if event.is_reply else None
         reply_to = replied.id if replied else None
+
         status = await client.send_message(
             event.chat_id, stages[0], reply_to=reply_to,
             parse_mode=None, link_preview=False,
@@ -1459,7 +1460,9 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 logger.debug("Effect stages stopped (%s): %s", title, exc)
                 return
 
-        await asyncio.sleep(0.45)
+        # Keep the animated emoji completely alone so Telegram can render its
+        # native large-emoji animation (where that emoji/client supports it).
+        await asyncio.sleep(0.35)
         animated = await client.send_message(
             event.chat_id, emoji, reply_to=reply_to,
             parse_mode=None, link_preview=False,
@@ -1469,6 +1472,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             await animated.delete()
         except Exception as exc:
             logger.debug("Could not remove standalone emoji (%s): %s", title, exc)
+
         try:
             await status.edit(complete, parse_mode=None, link_preview=False)
         except Exception as exc:
@@ -1477,87 +1481,91 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
     async def cmd_rocket(event):
         await _send_emoji_effect(event, "launch", [
-            "🚀  𝗣𝗥𝗘𝗣𝗔𝗥𝗜𝗡𝗚 𝗙𝗢𝗥 𝗟𝗔𝗨𝗡𝗖𝗛\n\n🛰️  Flight systems checking...",
-            "🚀  𝗖𝗢𝗨𝗡𝗧𝗗𝗢𝗪𝗡 𝗦𝗧𝗔𝗥𝗧𝗘𝗗\n\n🔊  Mission control is ready.",
-            "🚀\n\n𝗧𝗵𝗿𝗲𝗲...",
-            "🚀\n\n𝗧𝘄𝗼...",
-            "🚀\n\n𝗢𝗻𝗲...",
-        ], "🚀", "✅  𝗟𝗔𝗨𝗡𝗖𝗛 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🌌  Mission successful. Have a great flight!", delay=0.9, emoji_hold=2.4)
+            "🚀  𝗣𝗥𝗘𝗣𝗔𝗥𝗜𝗡𝗚 𝗙𝗢𝗥 𝗟𝗔𝗨𝗡𝗖𝗛\n\n🛰️  Flight systems: checking",
+            "𝗖𝗢𝗨𝗡𝗧𝗗𝗢𝗪𝗡 𝗦𝗧𝗔𝗥𝗧𝗘𝗗\n\nMission control is ready.",
+            "𝟯",
+            "𝟮",
+            "𝟭",
+        ], "🚀", "✅  𝗟𝗔𝗨𝗡𝗖𝗛 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🌌  Mission successful.", delay=0.95, emoji_hold=2.5)
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
     async def cmd_scan(event):
         await _send_emoji_effect(event, "scan", [
-            "🔍  𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡\n\n🧭  Preparing diagnostic...",
-            "🔍  𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡\n\n🧩  Checking interface...",
-            "🔍  𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡\n\n🛡️  Verifying demo status...",
-        ], "🔍", "✅  𝗦𝗖𝗔𝗡 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🟢  Demo checks finished. No account or device was accessed.")
+            "🔎  𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡\n\nPreparing diagnostic...",
+            "𝗦𝗖𝗔𝗡 𝗜𝗡 𝗣𝗥𝗢𝗚𝗥𝗘𝗦𝗦\n\n▰▱▱▱▱▱▱▱  12%",
+            "𝗖𝗛𝗘𝗖𝗞𝗜𝗡𝗚 𝗦𝗘𝗥𝗩𝗜𝗖𝗘𝗦\n\n▰▰▰▰▱▱▱▱  50%",
+            "𝗩𝗘𝗥𝗜𝗙𝗬𝗜𝗡𝗚 𝗥𝗘𝗦𝗨𝗟𝗧𝗦\n\n▰▰▰▰▰▰▰▱  88%",
+        ], "🔍", "✅  𝗦𝗖𝗔𝗡 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🟢  Demo checks finished. No device or account was accessed.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
     async def cmd_glitch(event):
         value = (event.pattern_match.group(1) or "SIGNAL RESTORED").strip()[:65]
         await _send_emoji_effect(event, "glitch", [
-            f"📡  𝗦𝗜𝗚𝗡𝗔𝗟 𝗟𝗜𝗡𝗞\n\n🟡  Establishing connection...\n{value}",
-            f"⚡  𝗦𝗜𝗚𝗡𝗔𝗟 𝗜𝗡𝗧𝗘𝗥𝗙𝗘𝗥𝗘𝗡𝗖𝗘\n\n🔴  Signal unstable\n{value}",
-            f"📶  𝗦𝗜𝗚𝗡𝗔𝗟 𝗥𝗘𝗖𝗢𝗩𝗘𝗥𝗬\n\n🟢  Signal stabilised\n{value}",
-        ], "⚡", f"✅  𝗦𝗜𝗚𝗡𝗔𝗟 𝗥𝗘𝗦𝗧𝗢𝗥𝗘𝗗\n\n📶  {value}\n🟢  Connection stable.")
+            f"📡  𝗦𝗜𝗚𝗡𝗔𝗟 𝗟𝗜𝗡𝗞\n\n🟡  Establishing connection\n{value}",
+            f"𝗦𝗜𝗚𝗡𝗔𝗟 𝗜𝗡𝗧𝗘𝗥𝗙𝗘𝗥𝗘𝗡𝗖𝗘\n\n🔴  Signal unstable\n{value}",
+            f"𝗥𝗘𝗖𝗢𝗩𝗘𝗥𝗬 𝗣𝗥𝗢𝗧𝗢𝗖𝗢𝗟\n\n🟠  Reconnecting\n{value}",
+            f"𝗦𝗜𝗚𝗡𝗔𝗟 𝗦𝗧𝗔𝗕𝗜𝗟𝗜𝗦𝗘𝗗\n\n🟢  Connection restored\n{value}",
+        ], "⚡", f"✅  𝗦𝗜𝗚𝗡𝗔𝗟 𝗥𝗘𝗦𝗧𝗢𝗥𝗘𝗗\n\n📶  {value}")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
     async def cmd_matrix(event):
         await _send_emoji_effect(event, "matrix", [
-            "🟢  𝗠𝗔𝗧𝗥𝗜𝗫 𝗜𝗡𝗜𝗧𝗜𝗔𝗟𝗜𝗦𝗜𝗡𝗚\n\n01  10  01  11  00",
-            "💻  𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\n10  01  11  00  10",
-            "🧩  𝗡𝗢𝗗𝗘 𝗦𝗬𝗡𝗖𝗜𝗡𝗚\n\n11  00  10  01  11",
-        ], "💻", "✅  𝗡𝗢𝗗𝗘 𝗖𝗢𝗡𝗡𝗘𝗖𝗧𝗘𝗗\n\n🟢  Data stream complete.")
+            "💻  𝗠𝗔𝗧𝗥𝗜𝗫 𝗢𝗡𝗟𝗜𝗡𝗘\n\nInitialising data stream...",
+            "𝗡𝗢𝗗𝗘 𝟬𝟭 𝗖𝗢𝗡𝗡𝗘𝗖𝗧𝗘𝗗\n\n01  ·  10  ·  01  ·  11",
+            "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠 𝗥𝗨𝗡𝗡𝗜𝗡𝗚\n\n10  ·  01  ·  11  ·  00",
+            "𝗦𝗬𝗡𝗖𝗛𝗥𝗢𝗡𝗜𝗦𝗜𝗡𝗚 𝗡𝗢𝗗𝗘𝗦\n\n11  ·  00  ·  10  ·  01",
+        ], "💻", "✅  𝗠𝗔𝗧𝗥𝗜𝗫 𝗦𝗬𝗡𝗖𝗘𝗗\n\n🟢  All demo nodes connected.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
     async def cmd_bomb(event):
         await _send_emoji_effect(event, "surprise", [
             "🎁  𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\n👀  Something is on its way...",
-            "🎁  𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\n✨  Almost there...",
-            "🎉  𝗧𝗛𝗘 𝗕𝗜𝗚 𝗥𝗘𝗩𝗘𝗔𝗟\n\n🎊  Ready?",
-        ], "🎉", "🌟  𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n💫  Hope that made you smile.")
+            "𝗣𝗔𝗖𝗞𝗔𝗚𝗘 𝗜𝗡𝗖𝗢𝗠𝗜𝗡𝗚\n\n📦  Preparing the reveal...",
+            "𝗙𝗜𝗡𝗔𝗟 𝗖𝗢𝗨𝗡𝗧𝗗𝗢𝗪𝗡\n\n𝟯  ·  𝟮  ·  𝟭",
+        ], "🎉", "✨  𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗘𝗟𝗜𝗩𝗘𝗥𝗘𝗗\n\n🎊  That's the whole surprise!")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
     async def cmd_loading(event):
         label = (event.pattern_match.group(1) or "YOUR REQUEST").strip()[:55].upper()
         await _send_emoji_effect(event, "loading", [
-            f"⏳  𝗣𝗥𝗢𝗖𝗘𝗦𝗦 𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚\n\n🔄  {label}\n▱▱▱▱▱▱▱▱▱▱",
-            f"⚙️  𝗣𝗥𝗢𝗖𝗘𝗦𝗦𝗜𝗡𝗚\n\n🔧  {label}\n▰▰▰▰▱▱▱▱▱▱",
-            f"⚙️  𝗙𝗜𝗡𝗔𝗟𝗜𝗦𝗜𝗡𝗚\n\n✨  {label}\n▰▰▰▰▰▰▰▰▱▱",
-        ], "⏳", f"✅  𝗣𝗥𝗢𝗖𝗘𝗦𝗦 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n✨  {label}\n━━━━━━━━━━  100%")
+            f"⏳  𝗣𝗥𝗘𝗣𝗔𝗥𝗜𝗡𝗚 𝗧𝗔𝗦𝗞\n\n{label}\n▱▱▱▱▱▱▱▱▱▱  0%",
+            f"𝗣𝗥𝗢𝗖𝗘𝗦𝗦𝗜𝗡𝗚\n\n{label}\n▰▰▱▱▱▱▱▱▱▱  20%",
+            f"𝗪𝗢𝗥𝗞𝗜𝗡𝗚\n\n{label}\n▰▰▰▰▰▱▱▱▱▱  50%",
+            f"𝗙𝗜𝗡𝗔𝗟𝗜𝗦𝗜𝗡𝗚\n\n{label}\n▰▰▰▰▰▰▰▰▱▱  80%",
+        ], "⏳", f"✅  𝗧𝗔𝗦𝗞 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n{label}\n▰▰▰▰▰▰▰▰▰▰  100%")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
     async def cmd_heart(event):
         await _send_emoji_effect(event, "heartbeat", [
-            "💓  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗦𝗧𝗔𝗥𝗧𝗜𝗡𝗚\n\n🩺  Checking pulse...",
-            "💗  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗥𝗜𝗦𝗜𝗡𝗚\n\n♡  ───╱╲────────",
-            "💖  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗦𝗧𝗘𝗔𝗗𝗬\n\n♡  ─╱╲╱╲╲╱─────",
-        ], "💓", "❤️  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🩺  Status: steady.")
+            "🩺  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗠𝗢𝗡𝗜𝗧𝗢𝗥\n\nStarting pulse check...",
+            "𝗣𝗨𝗟𝗦𝗘 𝗗𝗘𝗧𝗘𝗖𝗧𝗘𝗗\n\n♡  ───╱╲────────",
+            "𝗥𝗛𝗬𝗧𝗛𝗠 𝗦𝗧𝗔𝗕𝗟𝗘\n\n♡  ─╱╲╱╲╲╱─────",
+        ], "❤️", "💗  𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n🩺  Status: steady.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
     async def cmd_love(event):
         await _send_emoji_effect(event, "love", [
-            "💌  𝗣𝗥𝗘𝗣𝗔𝗥𝗜𝗡𝗚 𝗔 𝗟𝗜𝗧𝗧𝗟𝗘 𝗟𝗢𝗩𝗘\n\n🌷  Just a moment...",
-            "💌  𝗦𝗘𝗡𝗗𝗜𝗡𝗚 𝗪𝗜𝗧𝗛 𝗖𝗔𝗥𝗘\n\n💗  Almost there...",
-            "💞  𝗟𝗢𝗩𝗘 𝗗𝗘𝗟𝗜𝗩𝗘𝗥𝗬\n\n✨  Ready!",
-        ], "💗", "🌷  𝗟𝗢𝗩𝗘 𝗗𝗘𝗟𝗜𝗩𝗘𝗥𝗘𝗗\n\n💌  A little reminder: you are appreciated.")
+            "💌  𝗟𝗢𝗩𝗘 𝗡𝗢𝗧𝗘\n\nPreparing something sweet...",
+            "𝗣𝗔𝗖𝗞𝗜𝗡𝗚 𝗪𝗜𝗧𝗛 𝗖𝗔𝗥𝗘\n\n🌷  A little warmth, just for you.",
+            "𝗗𝗘𝗟𝗜𝗩𝗘𝗥𝗬 𝗜𝗡 𝗣𝗥𝗢𝗚𝗥𝗘𝗦𝗦\n\n💗  Almost there...",
+        ], "😍", "💌  𝗟𝗢𝗩𝗘 𝗗𝗘𝗟𝗜𝗩𝗘𝗥𝗘𝗗\n\n🌷  A little reminder: you are appreciated.")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
     async def cmd_pet(event):
-        name = (event.raw_text or "").split()[0].lstrip(CMD_PREFIX or ".").lower()
+        name = (event.raw_text or "").split(maxsplit=1)[0][len(CMD_PREFIX):].lower()
         pets = {
-            "duck": ("🦆", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞", "🌿  A tiny visitor waddled by."),
-            "bunny": ("🐰", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬", "🌸  A little bunny says hello."),
-            "kitty": ("🐱", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗞𝗜𝗧𝗧𝗬", "💗  A tiny purr for your day."),
-            "catnap": ("🐈", "𝗖𝗔𝗧 𝗡𝗔𝗣", "💤  Nap time is complete."),
-            "cat": ("🐱", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧", "🐾  A little cat says hello."),
+            "duck": ("🦆", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞", "🌿  Your tiny visitor waddled by.", "🥳"),
+            "bunny": ("🐰", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬", "🌸  Your little visitor says hello.", "😍"),
+            "kitty": ("🐱", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗞𝗜𝗧𝗧𝗬", "💗  A tiny purr for your day.", "❤️"),
+            "catnap": ("🐈", "𝗖𝗔𝗧 𝗡𝗔𝗣", "💤  Nap time is complete.", "😴"),
+            "cat": ("🐱", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧", "🐾  A little cat says hello.", "😍"),
         }
-        emoji, heading, done = pets.get(name, pets["cat"])
+        animal, heading, done, animated_emoji = pets.get(name, pets["cat"])
         await _send_emoji_effect(event, "pet", [
-            f"{emoji}  {heading}\n\n👀  Something is approaching...",
-            f"{emoji}  {heading}\n\n🐾  Tiny footsteps...",
-            f"{emoji}  {heading}\n\n✨  Here comes your little visitor!",
-        ], emoji, f"✨  𝗩𝗜𝗦𝗜𝗧 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n{done}")
+            f"{animal}  {heading}\n\n👀  Something is approaching...",
+            f"{animal}  {heading}\n\n🐾  Tiny footsteps...",
+            f"{animal}  {heading}\n\n✨  Your little visitor is here!",
+        ], animated_emoji, f"✨  𝗩𝗜𝗦𝗜𝗧 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n{done}")
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
     async def cmd_drama(event):
@@ -1586,10 +1594,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     async def cmd_pacman(event):
         value = (event.pattern_match.group(1) or "ARCADE MODE").strip()[:60]
         await _send_emoji_effect(event, "pacman", [
-            f"🕹️  𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\n🟡 · · · · ·   {value}",
-            f"🕹️  𝗟𝗘𝗩𝗘𝗟 𝟬𝟭\n\n· 🟡 · · · ·   {value}",
-            f"🕹️  𝗙𝗜𝗡𝗔𝗟 𝗦𝗧𝗥𝗘𝗧𝗖𝗛\n\n· · 🟡 · · ·   {value}",
-        ], "🟡", f"🏆  𝗟𝗘𝗩𝗘𝗟 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n✨  Nice run, {value}!")
+            f"🕹️  𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\n\nPreparing level...\n{value}",
+            f"𝗟𝗘𝗩𝗘𝗟 𝟬𝟭\n\n🟡  ·  ·  ·  ·  ·\n{value}",
+            f"𝗣𝗢𝗪𝗘𝗥 𝗨𝗣\n\n·  🟡  ·  ·  ·  ·\n{value}",
+            f"𝗙𝗜𝗡𝗔𝗟 𝗦𝗧𝗥𝗘𝗧𝗖𝗛\n\n·  ·  🟡  ·  ·  ·\n{value}",
+        ], "🏆", f"🏆  𝗟𝗘𝗩𝗘𝗟 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n✨  Nice run, {value}!")
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
         self_id = await refresh_self_id()
