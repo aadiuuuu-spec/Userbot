@@ -1552,7 +1552,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
     async def cmd_pet(event):
-        name = (event.raw_text or "").split(maxsplit=1)[0][len(CMD_PREFIX):].lower()
+        name = (event.raw_text or "").split(maxsplit=1)[0][len(CMD_PREFIX or "."):].lower()
         pets = {
             "duck": ("🦆", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞", "🌿  Your tiny visitor waddled by.", "🥳"),
             "bunny": ("🐰", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬", "🌸  Your little visitor says hello.", "😍"),
