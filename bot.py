@@ -78,25 +78,25 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
     return (
-        "<b>WELCOME TO AADI USERBOT</b>\n"
-        "<blockquote>◈ ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ  •  ᴀᴄᴄᴏᴜɴᴛ ꜱᴛᴀᴛᴜꜱ\n"
-        "⚡ ᴘʀᴏꜰɪʟᴇ ᴛᴏᴏʟꜱ  •  ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ\n"
-        "◇ ɢʀᴏᴜᴘ ᴛᴏᴏʟꜱ  •  ᴄᴏɴᴛᴇɴᴛ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ</blockquote>\n"
-        f"<i>Hey, {name} ✨</i>\n"
-        "<i>Enjoy a smooth and powerful Telegram experience with Aadi Userbot.</i>\n"
-        "<i>ᴘᴏᴡᴇʀᴇᴅ ʙʏ — 𝐀𝐀𝐃𝐈</i>"
+        "<b>AADI USERBOT</b>\\n"
+        "<i>Personal Telegram control panel</i>\\n\\n"
+        "<blockquote>Account tools  ·  Automation\\n"
+        "Group management  ·  Profile tools</blockquote>\\n"
+        f"<b>Welcome, {name}.</b>\\n"
+        "<i>Choose an option below to manage your connected account.</i>"
     )
 
+
 COMMAND_GROUPS = {
-    "messaging": ("📨 ᴍᴇꜱꜱᴀɢɪɴɢ & ᴄᴏɴᴛᴇɴᴛ", ["spam", "tspam", "raid", "sraid", "replyraid", "craid", "broadcast"]),
-    "group": ("🛡️ ɢʀᴏᴜᴘ ᴍᴀɴᴀɢᴇᴍᴇɴᴛ", ["tagging", "welcome", "moderation", "targeting", "approve"]),
-    "automation": ("🤖 ᴀᴜᴛᴏᴍᴀᴛɪᴏɴ", ["autoreply", "zup"]),
-    "profile": ("👤 ᴘʀᴏꜰɪʟᴇ & ᴄᴜꜱᴛᴏᴍɪᴢᴀᴛɪᴏɴ", ["customization", "clone"]),
-    "fun": ("🎮 ꜰᴜɴ & ɢᴀᴍᴇꜱ", ["fun"]),
-    "account": ("⚙️ ᴀᴄᴄᴏᴜɴᴛ & ꜱʏꜱᴛᴇᴍ", ["general", "system", "sd"]),
-    "admin": ("🔧 ᴀᴅᴍɪɴ ᴛᴏᴏʟꜱ", ["admin"]),
-    "privacy": ("🔐 ᴘʀɪᴠᴀᴄʏ & ᴅᴍ ꜱᴀꜰᴇᴛʏ", ["antisafe"]),
-    "cleanup": ("🧹 ᴄʟᴇᴀɴᴜᴘ", ["clearall"]),
+    "messaging": ("📨  Messaging & content", ["spam", "tspam", "raid", "sraid", "replyraid", "craid", "broadcast"]),
+    "group": ("🛡  Group management", ["tagging", "welcome", "moderation", "targeting", "approve"]),
+    "automation": ("⚙  Automation", ["autoreply", "zup"]),
+    "profile": ("👤  Profile & customization", ["customization", "clone"]),
+    "fun": ("🎮  Fun & visuals", ["fun"]),
+    "account": ("⌘  Account & system", ["general", "system", "sd"]),
+    "admin": ("🔧  Admin tools", ["admin"]),
+    "privacy": ("🔐  Privacy & safety", ["antisafe"]),
+    "cleanup": ("🧹  Cleanup", ["clearall"]),
 }
 
 
@@ -126,15 +126,13 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>◼ 𝐀𝐀𝐃𝐈 𝐔𝐒𝐄𝐑𝐁𝐎𝐓</b>\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<b>⌘ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐋𝐈𝐁𝐑𝐀𝐑𝐘</b>\n"
-        "<i>PERSONAL CONTROL INTERFACE</i>\n\n"
-        "<blockquote>Browse tools by category.\n"
-        "Open any command to view its syntax, purpose and example.</blockquote>\n"
-        "<b>◈ SELECT A CATEGORY</b>\n"
-        "<i>Only use commands where you have permission.</i>"
+        "<b>AADI USERBOT</b>\\n"
+        "<b>COMMAND LIBRARY</b>\\n\\n"
+        "<blockquote>Browse tools by category.\\n"
+        "Open a command to view its syntax, purpose and example.</blockquote>\\n"
+        "<i>Use commands only where you have permission.</i>"
     )
+
 
 def extract_command_entries(category_key: str) -> list[dict[str, str]]:
     entry = CATEGORIES.get(category_key)
@@ -227,37 +225,34 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>◼ COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
+        return "<b>COMMAND UNAVAILABLE</b>\\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>◼ 𝐂𝐎𝐌𝐌𝐀𝐍𝐃 𝐃𝐄𝐓𝐀𝐈𝐋</b>\n"
-        "<b>━━━━━━━━━━━━━━━━━━━━</b>\n\n"
-        f"<blockquote><b>{command}</b></blockquote>\n"
-        "<b>◈ DESCRIPTION</b>\n"
+        "<b>COMMAND DETAILS</b>\\n\\n"
+        f"<blockquote><code>{command}</code></blockquote>\\n"
+        "<b>Purpose</b>\\n"
         f"{description}"
     )
     if item.get("example"):
         text += (
-            "\n\n<b>⌁ USAGE EXAMPLE</b>\n"
+            "\\n\\n<b>Example</b>\\n"
             f"<code>{html.escape(item['example'])}</code>"
         )
     if item.get("note"):
         text += (
-            "\n\n<b>⚠️ NOTE</b>\n"
+            "\\n\\n<b>Note</b>\\n"
             f"{html.escape(item['note'])}"
         )
-    text += (
-        "\n\n<b>━━━━━━━━━━━━━━━━━━━━</b>\n"
-        "<i>Use this command only where you have permission.</i>"
-    )
+    text += "\\n\\n<i>Run only in chats where you have permission.</i>"
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
     )
     return text, f"grp:{group_key}" if group_key else "cmd:back"
+
 
 def build_command_detail_keyboard(back_data: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
@@ -394,12 +389,12 @@ async def set_bot_commands(app: Application) -> None:
 
 
 async def send_command_library(bot, chat_id: int) -> None:
-    # Native Rich HTML buttons: the menu stays a single Rich Message.
+    # Native Rich HTML buttons keep the command library compact and navigable.
     parts = [
-        "<blockquote><b>✦ ᴀᴀᴅɪ ᴜꜱᴇʀʙᴏᴛ</b>\n<b>⌘ ᴄᴏᴍᴍᴀɴᴅ ʟɪʙʀᴀʀʏ</b></blockquote>",
-        "<blockquote><i>ᴘᴇʀꜱᴏɴᴀʟ ᴄᴏɴᴛʀᴏʟ ɪɴᴛᴇʀꜰᴀᴄᴇ</i>\nʙʀᴏᴡꜱᴇ ᴛᴏᴏʟꜱ ʙʏ ᴄᴀᴛᴇɢᴏʀʏ.\nᴏᴘᴇɴ ᴀ ᴄᴏᴍᴍᴀɴᴅ ᴛᴏ ᴠɪᴇᴡ ɪᴛꜱ ꜱʏɴᴛᴀx, ᴘᴜʀᴘᴏꜱᴇ ᴀɴᴅ ᴇxᴀᴍᴘʟᴇ.</blockquote>",
-        "<b>◈ ꜱᴇʟᴇᴄᴛ ᴀ ᴄᴀᴛᴇɢᴏʀʏ</b>",
-        "<i>ᴏɴʟʏ ᴜꜱᴇ ᴄᴏᴍᴍᴀɴᴅꜱ ᴡʜᴇʀᴇ ʏᴏᴜ ʜᴀᴠᴇ ᴘᴇʀᴍɪꜱꜱɪᴏɴ.</i>",
+        "<blockquote><b>AADI USERBOT</b>\\n<b>COMMAND LIBRARY</b></blockquote>",
+        "<blockquote><i>Personal Telegram control panel</i>\\n"
+        "Browse tools by category, then open a command for its syntax and usage.</blockquote>",
+        "<b>Select a category</b>",
     ]
     category_buttons = []
     for key, (label, _) in COMMAND_GROUPS.items():
@@ -414,23 +409,24 @@ async def send_command_library(bot, chat_id: int) -> None:
         )
 
     owner_support = (
-        '<tg-button type="callback_data" data="start:owner">◈ OWNER</tg-button>'
+        '<tg-button type="callback_data" data="start:owner">OWNER</tg-button>'
         + (
-            f'<tg-button type="url" url="{html.escape(SUPPORT_URL, quote=True)}">✉ SUPPORT</tg-button>'
+            f'<tg-button type="url" url="{html.escape(SUPPORT_URL, quote=True)}">SUPPORT</tg-button>'
             if SUPPORT_URL
-            else '<tg-button type="callback_data" data="start:support">✉ SUPPORT</tg-button>'
+            else '<tg-button type="callback_data" data="start:support">SUPPORT</tg-button>'
         )
     )
     parts.append(f'<tg-button-row align="center">{owner_support}</tg-button-row>')
     parts.append(
         '<tg-button-row align="center">'
-        '<tg-button type="callback_data" style="link" data="start:back">↩ BACK</tg-button>'
+        '<tg-button type="callback_data" style="link" data="start:back">BACK</tg-button>'
         '</tg-button-row>'
     )
     await bot._post(
         "sendRichMessage",
-        data={"chat_id": chat_id, "rich_message": {"html": "\n".join(parts)}},
+        data={"chat_id": chat_id, "rich_message": {"html": "\\n".join(parts)}},
     )
+
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
