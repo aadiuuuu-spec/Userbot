@@ -1497,15 +1497,15 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 break
             await asyncio.sleep(delay)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s+(.+))?$"))
     async def cmd_rocket(event):
         await _visual(event, "🚀  **LIFTOFF**\n\nPreparing launch  ·  03", ["🚀  **LIFTOFF**\n\nCountdown  ·  02", "🚀  **LIFTOFF**\n\nCountdown  ·  01", "🔥  **IGNITION**\n\nEngines online.", "🚀\n\n**WE HAVE LIFTOFF.**\nInto the unknown."] , 0.8)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s+(.+))?$"))
     async def cmd_scan(event):
         await _visual(event, "⌁  **SYSTEM CHECK**\n\nInitializing interface…", ["⌁  **SYSTEM CHECK**\n\n▰▱▱▱▱▱▱▱▱▱  10%", "⌁  **SYSTEM CHECK**\n\n▰▰▰▰▱▱▱▱▱▱  40%", "⌁  **SYSTEM CHECK**\n\n▰▰▰▰▰▰▱▱▱▱  60%", "⌁  **SYSTEM CHECK**\n\n▰▰▰▰▰▰▰▰▱▱  80%", "⌁  **SYSTEM CHECK**\n\n▰▰▰▰▰▰▰▰▰▰  100%\n\n✓ Complete"], 0.7)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
     async def cmd_glitch(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
@@ -1519,7 +1519,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         output = "".join(c + "".join(random.choice(marks) for _ in range(2)) for c in value)
         await event.reply((f"{tag}\n\n" if tag else "") + f"**SIGNAL LOST**\n\n{output}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s+(.+))?$"))
     async def cmd_matrix(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
@@ -1537,11 +1537,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         try: await msg.edit(opening + "▣  **MATRIX**\n\n🟢 Stream connected.")
         except Exception: pass
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s+(.+))?$"))
     async def cmd_bomb(event):
         await _visual(event, "◉  **COUNTDOWN**\n\n03", ["◉  **COUNTDOWN**\n\n02", "◉  **COUNTDOWN**\n\n01", "✦  **POP!**\n\nJust a harmless little surprise."], 0.85)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
     async def cmd_loading(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
@@ -1557,11 +1557,11 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             except Exception: break
             await asyncio.sleep(0.3)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s+(.+))?$"))
     async def cmd_heart(event):
         await _visual(event, "♡  **HEARTBEAT**\n\n       💗", ["♡\n\n      💓  💓", "♡\n\n    💖    💖", "♡\n\n  💝        💝", "♡\n\n    💗  💗", "♡  **HEARTBEAT**\n\n       ♥"], 0.55)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s+(.+))?$"))
     async def cmd_love(event):
         await _visual(event, "♡  **A LITTLE LOVE**\n\n             ❤️", ["♡\n\n          ❤️", "♡\n\n       ❤️  ❤️", "♡\n\n    ❤️  ❤️  ❤️", "♡\n\n  ❤️  ❤️  ❤️  ❤️", "♡  **SENT WITH LOVE**\n\n       Always. ♥"], 0.7)
 
