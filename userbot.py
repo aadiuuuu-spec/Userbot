@@ -1064,7 +1064,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         item = store.get_random_item("joke") or random.choice(JOKES)
         await event.reply(f"😂 {item}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}flip(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}flip(?:\s+(.+))?$"))
     async def cmd_flip(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
