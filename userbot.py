@@ -1454,41 +1454,41 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             logger.warning("Could not send visual asset %s: %s", asset_name, exc)
             await client.send_message(event.chat_id, caption, reply_to=reply_to, parse_mode=None)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
     async def cmd_rocket(event):
         await _send_visual(event, "rocket", "MISSION CONTROL  ·  LIFTOFF")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
     async def cmd_scan(event):
         await _send_visual(event, "scan", "SYSTEM SCAN  ·  VISUAL SIMULATION")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
     async def cmd_glitch(event):
         value = (event.pattern_match.group(1) or "SIGNAL DISTORTION").strip()[:80]
         await _send_visual(event, "glitch", f"SIGNAL EFFECT  ·  {value}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
     async def cmd_matrix(event):
         await _send_visual(event, "matrix", "DATA STREAM  ·  VISUAL SIMULATION")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
     async def cmd_bomb(event):
         await _send_visual(event, "surprise", "A LITTLE SURPRISE  ·  CONFETTI")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
     async def cmd_loading(event):
         label = (event.pattern_match.group(1) or "PLEASE WAIT").strip()[:55].upper()
         await _send_visual(event, "loading", f"PROCESS  ·  {label}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
     async def cmd_heart(event):
         await _send_visual(event, "heart", "HEARTBEAT  ·  STEADY AND STRONG")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
     async def cmd_love(event):
         await _send_visual(event, "love", "SENT WITH LOVE  ·  JUST FOR YOU")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
     async def cmd_pet(event):
         name = (event.raw_text or "").split()[0].lstrip(CMD_PREFIX or ".").lower()
         asset = "duck" if name == "duck" else "bunny" if name == "bunny" else "cat"
@@ -1499,29 +1499,29 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         }.get(name, "LITTLE CAT  ·  PURRFECTLY CALM")
         await _send_visual(event, asset, caption)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
     async def cmd_drama(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         raw = event.raw_text or ""
-        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
+        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
         lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
         if not lines:
-            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
+            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
             return
         replied = await event.get_reply_message() if event.is_reply else None
         msg = await client.send_message(
-            event.chat_id, "🎬  **SCENE 01**\\n\\n" + lines[0][:850],
+            event.chat_id, "🎬  **SCENE 01**\n\n" + lines[0][:850],
             reply_to=replied.id if replied else None,
         )
         for index, line in enumerate(lines[1:], start=2):
             await asyncio.sleep(1.0)
             try:
-                await msg.edit(f"🎬  **SCENE {index:02d}**\\n\\n{line[:850]}")
+                await msg.edit(f"🎬  **SCENE {index:02d}**\n\n{line[:850]}")
             except Exception:
                 break
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
     async def cmd_pacman(event):
         value = (event.pattern_match.group(1) or "ARCADE MODE").strip()[:60]
         await _send_visual(event, "pacman", f"ARCADE MODE  ·  {value}")
