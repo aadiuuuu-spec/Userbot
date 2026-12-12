@@ -63,26 +63,19 @@ def _is_user_targeted_anywhere(targets: dict[str, list[str]], user_id: str) -> b
 
 
 def _box(title: str, rows: list[tuple[str, str]], footer: str | None = None) -> str:
+    """Consistent compact response layout for status and account commands."""
     heading = to_small_caps(title.strip().upper())
-    lines = [f"**✦ {heading}**", ""]
+    lines = [f"**✦ {heading}**"]
     for key, value in rows:
-        lines.append(f"• **{to_small_caps(key.strip().upper())}**  {value}")
+        lines.append(f"**{to_small_caps(key.strip().upper())}**  ·  {value}")
     if footer:
         lines.extend(["", footer])
     return "\n".join(lines)
 
 
 async def _reply_temp(event, *args, **kwargs):
-    """Send a short command confirmation and remove only the bot's reply after 5 seconds."""
-    message = await event.reply(*args, **kwargs)
-    async def _delete_later():
-        await asyncio.sleep(5)
-        try:
-            await message.delete()
-        except Exception:
-            logger.debug("Could not auto-delete temporary command reply", exc_info=True)
-    asyncio.create_task(_delete_later())
-    return message
+    """Keep command results visible; the outgoing command itself is auto-removed."""
+    return await event.reply(*args, **kwargs)
 
 
 def _format_user_tag(user) -> str:
@@ -244,41 +237,6 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             except Exception as exc:
                 logger.debug("Could not auto-delete command message %s: %s", event.id, exc)
         asyncio.create_task(_delete_command())
-
-    # Send a separate, temporary emoji message for normal commands.
-    # Spam and raid command families are intentionally excluded.
-    excluded_animation_commands = {
-        "spam", "tspam", "stopspam",
-        "raid", "rd", "sraid", "srd", "craid", "replyraid", "dreplyraid",
-        "rocket", "launch", "scan", "hack", "glitch", "matrix", "bomb", "loading", "heart", "love", "flip", "duck", "kitty", "catnap", "cat", "bunny", "drama", "pacman"
-    }
-    command_emojis = ("💞", "💕", "💖", "💗", "🦋", "❣️", "💀", "✨", "🌸", "⚡")
-
-    @client.on(events.NewMessage(
-        outgoing=True,
-        pattern=rf"^{pfx}([A-Za-z][A-Za-z0-9_]*)(?:\s|$)"
-    ))
-    async def command_emoji_animation(event):
-        command_name = (event.pattern_match.group(1) or "").lower()
-        if command_name in excluded_animation_commands:
-            return
-        animation_message = None
-        try:
-            emoji = random.choice(command_emojis)
-            animation_message = await client.send_message(
-                event.chat_id,
-                emoji,
-                reply_to=event.id,
-            )
-            await asyncio.sleep(2)
-        except Exception as exc:
-            logger.debug("Command emoji message skipped for message %s: %s", event.id, exc)
-        finally:
-            if animation_message is not None:
-                try:
-                    await animation_message.delete()
-                except Exception as exc:
-                    logger.debug("Could not delete command emoji message %s: %s", animation_message.id, exc)
 
     # ==========================================
     # Target System (.t, .r, .targets)
@@ -1478,112 +1436,98 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ZUP_STATUS[owner_key] = not ZUP_STATUS.get(owner_key, False)
         await _reply_temp(event,f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
 
-    # Visual fun commands: when invoked as a reply, the animation replies to that exact message.
-    async def _visual(event, first, frames, delay=0.65):
+    # Visual effects use real animated GIF media instead of rapid text edits.
+    async def _send_visual(event, asset_name: str, caption: str):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
         replied = await event.get_reply_message() if event.is_reply else None
-        msg = await client.send_message(event.chat_id, first, reply_to=replied.id if replied else None, parse_mode="md")
-        for frame in frames:
-            try:
-                await msg.edit(frame, parse_mode="md")
-            except Exception as exc:
-                logger.debug("Visual frame edit skipped: %s", exc)
-                break
-            await asyncio.sleep(delay)
+        reply_to = replied.id if replied else None
+        asset_path = os.path.join(
+            os.path.dirname(__file__), "assets", "animations", f"{asset_name}.gif"
+        )
+        try:
+            if not os.path.isfile(asset_path):
+                raise FileNotFoundError(asset_path)
+            await client.send_file(
+                event.chat_id, asset_path, caption=caption, reply_to=reply_to,
+                force_document=False, parse_mode=None,
+            )
+        except Exception as exc:
+            logger.warning("Could not send visual asset %s: %s", asset_name, exc)
+            await client.send_message(event.chat_id, caption, reply_to=reply_to, parse_mode=None)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
     async def cmd_rocket(event):
-        await _visual(event, "✦  **MISSION CONTROL**\n\nPreparing for launch\n\n03  ·  02  ·  01", ["✦  **MISSION CONTROL**\n\nEngines online…", "🔥  **IGNITION**\n\nAll systems go.", "      🚀\n\n**LIFTOFF**\n*Leaving the ordinary behind.*", "🌌  **MISSION COMPLETE**\n\nThe sky was never the limit."], 0.85)
+        await _send_visual(event, "rocket", "MISSION CONTROL  ·  LIFTOFF")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
     async def cmd_scan(event):
-        await _visual(event, "⌁  **SYSTEM DIAGNOSTIC**\n\nConnecting…\n\n[░░░░░░░░░░]  0%", ["⌁  **SYSTEM DIAGNOSTIC**\n\n[██░░░░░░░░]  20%", "⌁  **SYSTEM DIAGNOSTIC**\n\n[████░░░░░░]  40%", "⌁  **SYSTEM DIAGNOSTIC**\n\n[██████░░░░]  60%", "⌁  **SYSTEM DIAGNOSTIC**\n\n[████████░░]  80%", "⌁  **SYSTEM DIAGNOSTIC**\n\n[██████████]  100%\n\n✓ Simulation complete."], 0.65)
+        await _send_visual(event, "scan", "SYSTEM SCAN  ·  VISUAL SIMULATION")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
     async def cmd_glitch(event):
-        self_id = await refresh_self_id()
-        if not _is_authorized(event.sender_id, self_id): return
-        raw = (event.raw_text or "").split(maxsplit=1)
-        value = (raw[1] if len(raw) > 1 else "SIGNAL LOST").strip()[:80]
-        marks = ["̷", "̸", "̴", "̶", "҉"]
-        replied = await event.get_reply_message() if event.is_reply else None
-        msg = await client.send_message(event.chat_id, "◈  **SIGNAL DISTORTION**\n\n" + value, reply_to=replied.id if replied else None, parse_mode="md")
-        for _ in range(4):
-            distorted = "".join(c + "".join(random.choice(marks) for _ in range(2)) for c in value)
-            try: await msg.edit("◈  **SIGNAL DISTORTION**\n\n" + distorted, parse_mode="md")
-            except Exception: break
-            await asyncio.sleep(0.35)
-        try: await msg.edit("◈  **SIGNAL RESTORED**\n\n" + value, parse_mode="md")
-        except Exception: pass
+        value = (event.pattern_match.group(1) or "SIGNAL DISTORTION").strip()[:80]
+        await _send_visual(event, "glitch", f"SIGNAL EFFECT  ·  {value}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
     async def cmd_matrix(event):
-        await _visual(event, "▣  **THE MATRIX**\n\nEstablishing connection…", ["▣  **THE MATRIX**\n\n01001010  10100101\n10110100  01011010\n00101101  11010010", "▣  **THE MATRIX**\n\n10100101  01011010\n01011010  10100101\n11010010  00101101", "▣  **CONNECTION ESTABLISHED**\n\n🟢 Stream is live."], 0.55)
+        await _send_visual(event, "matrix", "DATA STREAM  ·  VISUAL SIMULATION")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
     async def cmd_bomb(event):
-        await _visual(event, "◉  **A TINY SURPRISE**\n\n03  ·  02  ·  01", ["◉  **A TINY SURPRISE**\n\n02  ·  01", "◉  **A TINY SURPRISE**\n\n01", "✦  **POP!**\n\nA little burst of fun. 🎉"], 0.8)
+        await _send_visual(event, "surprise", "A LITTLE SURPRISE  ·  CONFETTI")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
     async def cmd_loading(event):
-        self_id = await refresh_self_id()
-        if not _is_authorized(event.sender_id, self_id): return
-        raw = (event.raw_text or "").split(maxsplit=1)
-        label = (raw[1] if len(raw) > 1 else "PLEASE WAIT").strip()[:55].upper()
-        replied = await event.get_reply_message() if event.is_reply else None
-        msg = await client.send_message(event.chat_id, f"◌  **{label}**\n\n[░░░░░░░░░░]  0%", reply_to=replied.id if replied else None, parse_mode="md")
-        for n in range(1, 11):
-            try: await msg.edit(f"◌  **{label}**\n\n[{'█' * n}{'░' * (10-n)}]  {n*10}%", parse_mode="md")
-            except Exception: break
-            await asyncio.sleep(0.28)
-        try: await msg.edit(f"✓  **{label}**\n\nCompleted.", parse_mode="md")
-        except Exception: pass
+        label = (event.pattern_match.group(1) or "PLEASE WAIT").strip()[:55].upper()
+        await _send_visual(event, "loading", f"PROCESS  ·  {label}")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
     async def cmd_heart(event):
-        await _visual(event, "♡  **HEARTBEAT**\n\n          ♥\n\n*steady…*", ["♡  **HEARTBEAT**\n\n       ♥   ♥\n\n*steady…*", "♡  **HEARTBEAT**\n\n    ♥       ♥\n\n*steady…*", "♡  **HEARTBEAT**\n\n  ♥           ♥\n\n*strong…*", "♡  **HEARTBEAT**\n\n    ♥       ♥\n\n*steady…*", "♡  **HEARTBEAT**\n\n       ♥   ♥", "♡  **HEARTBEAT**\n\n          ♥\n\n*still beating.*"], 0.48)
+        await _send_visual(event, "heart", "HEARTBEAT  ·  STEADY AND STRONG")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
     async def cmd_love(event):
-        await _visual(event, "♡\n\n**A LITTLE LOVE**\n\n*something soft is on its way…*", ["♡\n\n      ❤️", "♡\n\n    ❤️  ❤️", "♡\n\n  ❤️  ❤️  ❤️", "♡\n\n❤️  ❤️  ❤️  ❤️", "♡\n\n  ❤️  ❤️  ❤️", "♡\n\n    ❤️  ❤️", "♡\n\n      ❤️", "♡\n\n**SENT WITH LOVE**\n\n*just a little reminder that you matter.*"], 0.58)
+        await _send_visual(event, "love", "SENT WITH LOVE  ·  JUST FOR YOU")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
     async def cmd_pet(event):
-        self_id = await refresh_self_id()
-        if not _is_authorized(event.sender_id, self_id): return
-        name = event.raw_text.split()[0].lstrip(CMD_PREFIX or ".").lower()
-        art = {"duck":"  __" + chr(10) + "<(o )___" + chr(10) + " ( ._> /" + chr(10) + "  `---'", "kitty":" (=^.^=)" + chr(10) + " (   )", "cat":" (=^.^=)" + chr(10) + " (   )", "catnap":" (= -.-=) zZ" + chr(10) + " (   )", "bunny":" (o.o)" + chr(10) + " /| |" + chr(10) + " /   \\"}
-        await event.reply("╭━━━「 " + name.upper() + " 」━━━╮\n" + art.get(name, art["kitty"]) + "\n╰━━━━━━━━━━━━━━━━━━╯")
+        name = (event.raw_text or "").split()[0].lstrip(CMD_PREFIX or ".").lower()
+        asset = "duck" if name == "duck" else "bunny" if name == "bunny" else "cat"
+        caption = {
+            "duck": "LITTLE DUCK  ·  JUST WADDLING BY",
+            "bunny": "LITTLE BUNNY  ·  SENDING A SOFT HELLO",
+            "catnap": "LITTLE CAT  ·  TIME FOR A NAP",
+        }.get(name, "LITTLE CAT  ·  PURRFECTLY CALM")
+        await _send_visual(event, asset, caption)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
     async def cmd_drama(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         raw = event.raw_text or ""
-        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
+        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
         lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
         if not lines:
-            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
+            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
             return
-        msg = await event.reply("╭━━━━「 𝗗𝗥𝗔𝗠𝗔 」━━━━╮\n🎭 " + lines[0][:850] + "\n╰━━━━━━━━━━━━━━━━━━╯")
-        for line in lines[1:]:
+        replied = await event.get_reply_message() if event.is_reply else None
+        msg = await client.send_message(
+            event.chat_id, "🎬  **SCENE 01**\\n\\n" + lines[0][:850],
+            reply_to=replied.id if replied else None,
+        )
+        for index, line in enumerate(lines[1:], start=2):
             await asyncio.sleep(1.0)
-            try: await msg.edit("╭━━━━「 𝗗𝗥𝗔𝗠𝗔 」━━━━╮\n🎭 " + line[:850] + "\n╰━━━━━━━━━━━━━━━━━━╯")
-            except Exception: break
+            try:
+                await msg.edit(f"🎬  **SCENE {index:02d}**\\n\\n{line[:850]}")
+            except Exception:
+                break
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
     async def cmd_pacman(event):
-        self_id = await refresh_self_id()
-        if not _is_authorized(event.sender_id, self_id): return
-        value = (event.pattern_match.group(1) or "PACMAN").strip()[:60]
-        msg = await event.reply("╭━━━━「 𝗣𝗔𝗖-𝗠𝗔𝗡 」━━━━╮\nᗧ · · · · " + value + "\n╰━━━━━━━━━━━━━━━━━━━━╯")
-        for n in range(1, len(value) + 1):
-            try: await msg.edit("╭━━━━「 𝗣𝗔𝗖-𝗠𝗔𝗡 」━━━━╮\nᗧ " + "· " * (len(value)-n) + (value[n:] or "✨") + "\n╰━━━━━━━━━━━━━━━━━━━━╯")
-            except Exception: break
-            await asyncio.sleep(0.16)
-
+        value = (event.pattern_match.group(1) or "ARCADE MODE").strip()[:60]
+        await _send_visual(event, "pacman", f"ARCADE MODE  ·  {value}")
 
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
