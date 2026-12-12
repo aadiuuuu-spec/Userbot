@@ -78,11 +78,11 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_start_text(user) -> str:
     name = html.escape(user.first_name or "Telegram User") if user else "Telegram User"
     return (
-        "<b>AADI USERBOT</b>\\n"
-        "<i>Personal Telegram control panel</i>\\n\\n"
-        "<blockquote>Account tools  ·  Automation\\n"
-        "Group management  ·  Profile tools</blockquote>\\n"
-        f"<b>Welcome, {name}.</b>\\n"
+        "<b>AADI USERBOT</b>\n"
+        "<i>Personal Telegram control panel</i>\n\n"
+        "<blockquote>Account tools  ·  Automation\n"
+        "Group management  ·  Profile tools</blockquote>\n"
+        f"<b>Welcome, {name}.</b>\n"
         "<i>Choose an option below to manage your connected account.</i>"
     )
 
@@ -126,10 +126,10 @@ def build_commands_keyboard() -> InlineKeyboardMarkup:
 
 def build_commands_text() -> str:
     return (
-        "<b>AADI USERBOT</b>\\n"
-        "<b>COMMAND LIBRARY</b>\\n\\n"
-        "<blockquote>Browse tools by category.\\n"
-        "Open a command to view its syntax, purpose and example.</blockquote>\\n"
+        "<b>AADI USERBOT</b>\n"
+        "<b>COMMAND LIBRARY</b>\n\n"
+        "<blockquote>Browse tools by category.\n"
+        "Open a command to view its syntax, purpose and example.</blockquote>\n"
         "<i>Use commands only where you have permission.</i>"
     )
 
@@ -225,28 +225,28 @@ def build_command_detail(category_key: str, index: int) -> tuple[str, str]:
     entry = CATEGORIES.get(category_key)
     commands = extract_command_entries(category_key)
     if not entry or index < 0 or index >= len(commands):
-        return "<b>COMMAND UNAVAILABLE</b>\\nThis entry could not be found.", "cmd:back"
+        return "<b>COMMAND UNAVAILABLE</b>\nThis entry could not be found.", "cmd:back"
 
     item = commands[index]
     command = html.escape(item["command"])
     description = html.escape(item["explanation"])
     text = (
-        "<b>COMMAND DETAILS</b>\\n\\n"
-        f"<blockquote><code>{command}</code></blockquote>\\n"
-        "<b>Purpose</b>\\n"
+        "<b>COMMAND DETAILS</b>\n\n"
+        f"<blockquote><code>{command}</code></blockquote>\n"
+        "<b>Purpose</b>\n"
         f"{description}"
     )
     if item.get("example"):
         text += (
-            "\\n\\n<b>Example</b>\\n"
+            "\n\n<b>Example</b>\n"
             f"<code>{html.escape(item['example'])}</code>"
         )
     if item.get("note"):
         text += (
-            "\\n\\n<b>Note</b>\\n"
+            "\n\n<b>Note</b>\n"
             f"{html.escape(item['note'])}"
         )
-    text += "\\n\\n<i>Run only in chats where you have permission.</i>"
+    text += "\n\n<i>Run only in chats where you have permission.</i>"
     group_key = next(
         (key for key, (_, keys) in COMMAND_GROUPS.items() if category_key in keys),
         "",
@@ -391,8 +391,8 @@ async def set_bot_commands(app: Application) -> None:
 async def send_command_library(bot, chat_id: int) -> None:
     # Native Rich HTML buttons keep the command library compact and navigable.
     parts = [
-        "<blockquote><b>AADI USERBOT</b>\\n<b>COMMAND LIBRARY</b></blockquote>",
-        "<blockquote><i>Personal Telegram control panel</i>\\n"
+        "<blockquote><b>AADI USERBOT</b>\n<b>COMMAND LIBRARY</b></blockquote>",
+        "<blockquote><i>Personal Telegram control panel</i>\n"
         "Browse tools by category, then open a command for its syntax and usage.</blockquote>",
         "<b>Select a category</b>",
     ]
@@ -424,7 +424,7 @@ async def send_command_library(bot, chat_id: int) -> None:
     )
     await bot._post(
         "sendRichMessage",
-        data={"chat_id": chat_id, "rich_message": {"html": "\\n".join(parts)}},
+        data={"chat_id": chat_id, "rich_message": {"html": "\n".join(parts)}},
     )
 
 
