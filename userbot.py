@@ -230,6 +230,21 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             self_holder["id"] = me.id if me else None
         return self_holder["id"]
 
+    # Automatically remove the owner's outgoing dot-command message after handlers
+    # have had time to read it. Bot replies and command results are left untouched.
+    @client.on(events.NewMessage(
+        outgoing=True,
+        pattern=rf"^{pfx}[A-Za-z][A-Za-z0-9_]*(?:\\s|$)"
+    ))
+    async def delete_outgoing_command_message(event):
+        async def _delete_command():
+            await asyncio.sleep(1.5)
+            try:
+                await event.delete()
+            except Exception as exc:
+                logger.debug("Could not auto-delete command message %s: %s", event.id, exc)
+        asyncio.create_task(_delete_command())
+
     # Send a separate, temporary emoji message for normal commands.
     # Spam and raid command families are intentionally excluded.
     excluded_animation_commands = {
