@@ -234,7 +234,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
     # have had time to read it. Bot replies and command results are left untouched.
     @client.on(events.NewMessage(
         outgoing=True,
-        pattern=rf"^{pfx}[A-Za-z][A-Za-z0-9_]*(?:\\s|$)"
+        pattern=rf"^{pfx}[A-Za-z][A-Za-z0-9_]*(?:\s|$)"
     ))
     async def delete_outgoing_command_message(event):
         async def _delete_command():
