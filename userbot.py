@@ -20,7 +20,6 @@ from telethon.tl.types import ChatBannedRights, InputPhoto, ReactionEmoji, User
 from config import ADMIN_IDS, API_HASH, API_ID, CMD_PREFIX, OWNER_ID, OWNER_USERNAME, SESSION_STRING
 from data import to_small_caps
 from shayari_store import ShayariStore
-from visual_assets import ensure_visual_asset
 
 logger = logging.getLogger(__name__)
 store = ShayariStore()
@@ -1437,94 +1436,158 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         ZUP_STATUS[owner_key] = not ZUP_STATUS.get(owner_key, False)
         await _reply_temp(event,f"🖤 ZUP status: `{'ON' if ZUP_STATUS[owner_key] else 'OFF'}`")
 
-    # Visual effects use real animated GIF media instead of rapid text edits.
-    async def _send_visual(event, asset_name: str, caption: str):
+    # Native Telegram text effects: one message is edited through a few deliberate frames.
+    # No GIF, photo, video, document, or external animation asset is sent.
+    async def _send_text_effect(event, title: str, frames: list[str], final_text: str | None = None):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
         replied = await event.get_reply_message() if event.is_reply else None
         reply_to = replied.id if replied else None
-        try:
-            asset_path = await asyncio.to_thread(ensure_visual_asset, asset_name)
-            await client.send_file(
-                event.chat_id, asset_path, caption=caption, reply_to=reply_to,
-                force_document=False, parse_mode=None,
-            )
-        except Exception as exc:
-            logger.warning("Could not send visual asset %s: %s", asset_name, exc)
-            await client.send_message(event.chat_id, caption, reply_to=reply_to, parse_mode=None)
+        sequence = [frame for frame in frames if frame]
+        if not sequence:
+            sequence = [final_text or title]
+        msg = await client.send_message(
+            event.chat_id, sequence[0], reply_to=reply_to, parse_mode=None,
+            link_preview=False,
+        )
+        for frame in sequence[1:]:
+            await asyncio.sleep(0.8)
+            try:
+                await msg.edit(frame, parse_mode=None, link_preview=False)
+            except Exception as exc:
+                logger.debug("Text effect edit stopped (%s): %s", title, exc)
+                break
+        if final_text and sequence[-1] != final_text:
+            try:
+                await msg.edit(final_text, parse_mode=None, link_preview=False)
+            except Exception as exc:
+                logger.debug("Final text effect edit skipped (%s): %s", title, exc)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
     async def cmd_rocket(event):
-        await _send_visual(event, "rocket", "MISSION CONTROL  ·  LIFTOFF")
+        frames = [
+            "𝗠𝗜𝗦𝗦𝗜𝗢𝗡 𝗖𝗢𝗡𝗧𝗥𝗢𝗟\n\nPreparing launch sequence  ·  01/04\n[░░░░░░░░░░]  10%",
+            "𝗠𝗜𝗦𝗦𝗜𝗢𝗡 𝗖𝗢𝗡𝗧𝗥𝗢𝗟\n\nFuel check complete  ·  02/04\n[███░░░░░░░]  35%",
+            "𝗠𝗜𝗦𝗦𝗜𝗢𝗡 𝗖𝗢𝗡𝗧𝗥𝗢𝗟\n\nLaunch sequence active  ·  03/04\n[███████░░░]  72%",
+            "𝗠𝗜𝗦𝗦𝗜𝗢𝗡 𝗖𝗢𝗡𝗧𝗥𝗢𝗟\n\n✦  LIFTOFF  ✦\n[██████████]  100%",
+        ]
+        await _send_text_effect(event, "rocket", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
     async def cmd_scan(event):
-        await _send_visual(event, "scan", "SYSTEM SCAN  ·  VISUAL SIMULATION")
+        frames = [
+            "𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡  ·  𝗦𝗜𝗠𝗨𝗟𝗔𝗧𝗜𝗢𝗡\n\n[░░░░░░░░░░]  Initialising",
+            "𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡  ·  𝗦𝗜𝗠𝗨𝗟𝗔𝗧𝗜𝗢𝗡\n\n[███░░░░░░░]  Checking interface",
+            "𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡  ·  𝗦𝗜𝗠𝗨𝗟𝗔𝗧𝗜𝗢𝗡\n\n[███████░░░]  Verifying display",
+            "𝗦𝗬𝗦𝗧𝗘𝗠 𝗦𝗖𝗔𝗡  ·  𝗦𝗜𝗠𝗨𝗟𝗔𝗧𝗜𝗢𝗡\n\n[██████████]  Complete\n\nNo device or account was accessed.",
+        ]
+        await _send_text_effect(event, "scan", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
     async def cmd_glitch(event):
-        value = (event.pattern_match.group(1) or "SIGNAL DISTORTION").strip()[:80]
-        await _send_visual(event, "glitch", f"SIGNAL EFFECT  ·  {value}")
+        value = (event.pattern_match.group(1) or "SIGNAL RESTORED").strip()[:65]
+        frames = [
+            f"▌▌  SIGNAL  ·  {value}\n\nConnecting...",
+            f"╱╲  S̷I̷G̷N̷A̷L̷  ·  {value}\n\nRecalibrating...",
+            f"𝗦𝗜𝗚𝗡𝗔𝗟 𝗥𝗘𝗦𝗧𝗢𝗥𝗘𝗗\n\n{value}",
+        ]
+        await _send_text_effect(event, "glitch", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
     async def cmd_matrix(event):
-        await _send_visual(event, "matrix", "DATA STREAM  ·  VISUAL SIMULATION")
+        frames = [
+            "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\n01  10  01  11  00\n░░░░░░░░░░  12%",
+            "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\n10  01  11  00  10\n███░░░░░░░  38%",
+            "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\n11  00  10  01  11\n███████░░░  76%",
+            "𝗗𝗔𝗧𝗔 𝗦𝗧𝗥𝗘𝗔𝗠\n\nConnection established.\n██████████  100%",
+        ]
+        await _send_text_effect(event, "matrix", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
     async def cmd_bomb(event):
-        await _send_visual(event, "surprise", "A LITTLE SURPRISE  ·  CONFETTI")
+        frames = [
+            "𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\nSomething is on its way...",
+            "𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\n✦      ·      ✧      ·",
+            "𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\n✧   ✦   ✨   ✦   ✧",
+            "𝗦𝗨𝗥𝗣𝗥𝗜𝗦𝗘 𝗗𝗥𝗢𝗣\n\nA little sparkle for your chat.  ✦",
+        ]
+        await _send_text_effect(event, "surprise", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
     async def cmd_loading(event):
         label = (event.pattern_match.group(1) or "PLEASE WAIT").strip()[:55].upper()
-        await _send_visual(event, "loading", f"PROCESS  ·  {label}")
+        frames = [
+            f"𝗣𝗥𝗢𝗖𝗘𝗦𝗦  ·  {label}\n\n◌  0%",
+            f"𝗣𝗥𝗢𝗖𝗘𝗦𝗦  ·  {label}\n\n◔  28%",
+            f"𝗣𝗥𝗢𝗖𝗘𝗦𝗦  ·  {label}\n\n◑  64%",
+            f"𝗣𝗥𝗢𝗖𝗘𝗦𝗦  ·  {label}\n\n◕  100%  ·  COMPLETE",
+        ]
+        await _send_text_effect(event, "loading", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
     async def cmd_heart(event):
-        await _send_visual(event, "heart", "HEARTBEAT  ·  STEADY AND STRONG")
+        frames = [
+            "𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧\n\n♡  ───────────────",
+            "𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧\n\n♡  ───╱╲───────",
+            "𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧\n\n♡  ─╱╲╱╲╲╱────",
+            "𝗛𝗘𝗔𝗥𝗧𝗕𝗘𝗔𝗧\n\n♡  ───────────────\n\nSTATUS  ·  STEADY",
+        ]
+        await _send_text_effect(event, "heart", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
     async def cmd_love(event):
-        await _send_visual(event, "love", "SENT WITH LOVE  ·  JUST FOR YOU")
+        frames = [
+            "𝗦𝗘𝗡𝗧 𝗪𝗜𝗧𝗛 𝗟𝗢𝗩𝗘\n\n♡",
+            "𝗦𝗘𝗡𝗧 𝗪𝗜𝗧𝗛 𝗟𝗢𝗩𝗘\n\n♡  ♡",
+            "𝗦𝗘𝗡𝗧 𝗪𝗜𝗧𝗛 𝗟𝗢𝗩𝗘\n\n♡  ♥  ♡",
+            "𝗦𝗘𝗡𝗧 𝗪𝗜𝗧𝗛 𝗟𝗢𝗩𝗘\n\n       ♥\n\nA little reminder: you're appreciated.",
+        ]
+        await _send_text_effect(event, "love", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
     async def cmd_pet(event):
         name = (event.raw_text or "").split()[0].lstrip(CMD_PREFIX or ".").lower()
-        asset = "duck" if name == "duck" else "bunny" if name == "bunny" else "cat"
-        caption = {
-            "duck": "LITTLE DUCK  ·  JUST WADDLING BY",
-            "bunny": "LITTLE BUNNY  ·  SENDING A SOFT HELLO",
-            "catnap": "LITTLE CAT  ·  TIME FOR A NAP",
-        }.get(name, "LITTLE CAT  ·  PURRFECTLY CALM")
-        await _send_visual(event, asset, caption)
+        if name == "duck":
+            frames = ["𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞\n\n  __(o> ", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞\n\n  __(o>  ·", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗗𝗨𝗖𝗞\n\n  __(o>   waddling by."]
+        elif name == "bunny":
+            frames = ["𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬\n\n(\\_/)", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬\n\n(\\_/ )\n( •ᴗ• )", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗕𝗨𝗡𝗡𝗬\n\n(\\_/ )\n( •ᴗ• )  hello."]
+        else:
+            frames = ["𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n /\\_/\\", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n( o.o )", "𝗟𝗜𝗧𝗧𝗟𝗘 𝗖𝗔𝗧\n\n( =^.^= )  purr."]
+        await _send_text_effect(event, "pet", frames)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
     async def cmd_drama(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         raw = event.raw_text or ""
-        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
+        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
         lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
         if not lines:
-            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
+            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
             return
         replied = await event.get_reply_message() if event.is_reply else None
         msg = await client.send_message(
-            event.chat_id, "🎬  **SCENE 01**\n\n" + lines[0][:850],
-            reply_to=replied.id if replied else None,
+            event.chat_id, "𝗦𝗖𝗘𝗡𝗘 𝟬𝟭\\n\\n" + lines[0][:850],
+            reply_to=replied.id if replied else None, parse_mode=None,
         )
         for index, line in enumerate(lines[1:], start=2):
             await asyncio.sleep(1.0)
             try:
-                await msg.edit(f"🎬  **SCENE {index:02d}**\n\n{line[:850]}")
+                await msg.edit(f"𝗦𝗖𝗘𝗡𝗘 {index:02d}\\n\\n{line[:850]}", parse_mode=None)
             except Exception:
                 break
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
     async def cmd_pacman(event):
         value = (event.pattern_match.group(1) or "ARCADE MODE").strip()[:60]
-        await _send_visual(event, "pacman", f"ARCADE MODE  ·  {value}")
+        frames = [
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n● · · · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· ● · · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· · ● · · ·   {value}",
+            f"𝗔𝗥𝗖𝗔𝗗𝗘 𝗠𝗢𝗗𝗘\\n\\n· · · ● · ·   {value}\\n\\nLEVEL COMPLETE",
+        ]
+        await _send_text_effect(event, "pacman", frames)
 
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
