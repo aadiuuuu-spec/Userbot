@@ -1477,15 +1477,15 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
                 break
             await asyncio.sleep(delay)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:rocket|launch)(?:\s|$)"))
     async def cmd_rocket(event):
         await _visual(event, "🚀 Preparing launch...", ["🚀 Systems online\nFuel check: OK", "🚀 Countdown: 3", "🚀 Countdown: 2", "🚀 Countdown: 1", "🚀 IGNITION! ✦", "🌌 LIFTOFF COMPLETE 🌌"], 0.8)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:scan|hack)(?:\s|$)"))
     async def cmd_scan(event):
         await _visual(event, "╭─ CYBER SCAN ─╮\nInitializing...", ["╭─ CYBER SCAN ─╮\n[■■□□□□□□□□] 20%", "╭─ CYBER SCAN ─╮\n[■■■■□□□□□□] 40%", "╭─ CYBER SCAN ─╮\n[■■■■■■□□□□] 60%", "╭─ CYBER SCAN ─╮\n[■■■■■■■■□□] 80%", "╭─ CYBER SCAN ─╮\n[■■■■■■■■■■] 100%\nDemo simulation only — no systems accessed."], 0.7)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}glitch(?:\s+(.+))?$"))
     async def cmd_glitch(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
@@ -1493,7 +1493,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         marks = ["̷", "̸", "̴", "̶", "҉"]
         await event.reply("".join(c + "".join(random.choice(marks) for _ in range(2)) for c in value))
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}matrix(?:\s|$)"))
     async def cmd_matrix(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
@@ -1506,46 +1506,46 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         try: await msg.edit("🟢 MATRIX STREAM COMPLETE")
         except Exception: pass
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}bomb(?:\s|$)"))
     async def cmd_bomb(event):
         await _visual(event, "💣 Cartoon countdown...", ["💣 3...", "💣 2...", "💣 1...", "💥 POP! ✨\nCartoon visual effect only."], 0.85)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}loading(?:\s+(.+))?$"))
     async def cmd_loading(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         label = (event.pattern_match.group(1) or "Loading").strip()[:70]
-        msg = await event.reply(label + "\\n[□□□□□□□□□□] 0%")
+        msg = await event.reply(label + "\n[□□□□□□□□□□] 0%")
         for n in range(1, 11):
-            try: await msg.edit(label + "\\n[" + "■" * n + "□" * (10-n) + f"] {n*10}%")
+            try: await msg.edit(label + "\n[" + "■" * n + "□" * (10-n) + f"] {n*10}%")
             except Exception: break
             await asyncio.sleep(0.3)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}heart(?:\s|$)"))
     async def cmd_heart(event):
         await _visual(event, "💗", ["💗", "💓", "💖", "💝", "💜💙💚💛🧡❤️", "💜 💙 💚 💛 🧡 ❤️\n💗 PULSE 💗"], 0.55)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}love(?:\s|$)"))
     async def cmd_love(event):
         await _visual(event, "💞", ["❤️", "❤️ 💛\n💚 💙", "❤️ 💛 💚\n💙 💜 🩷", "❤️ 💛 💚 🩵\n💙 💜 🩷 🤍", "❤️ 💛 💚 🩵\n💙 💜 🩷 🤍\nI LOVE YOU 💞"], 0.7)
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}(?:duck|kitty|catnap|cat|bunny)(?:\s|$)"))
     async def cmd_pet(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         name = event.raw_text.split()[0].lstrip(CMD_PREFIX or ".").lower()
-        art = {"duck":"  __\\n<(o )___\\n ( ._> /\\n  `---'", "kitty":" /\\_/\\\\n( o.o )\\n > ^ <", "cat":" /\\_/\\\\n( o.o )\\n > ^ <", "catnap":" /\\_/\\\\n(-.- ) zZ\\n > ^ <", "bunny":" (\\\\_/)\\n ( •.•)\\n / >🥕"}
+        art = {"duck":"  __" + chr(10) + "<(o )___" + chr(10) + " ( ._> /" + chr(10) + "  `---'", "kitty":" (=^.^=)" + chr(10) + " (   )", "cat":" (=^.^=)" + chr(10) + " (   )", "catnap":" (= -.-=) zZ" + chr(10) + " (   )", "bunny":" (o.o)" + chr(10) + " /| |" + chr(10) + " /   \\"}
         await event.reply(art.get(name, art["kitty"]))
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\\s|$)"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}drama(?:\s|$)"))
     async def cmd_drama(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
         raw = event.raw_text or ""
-        script = raw.split("\\n", 1)[1].strip() if "\\n" in raw else ""
+        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
         lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
         if not lines:
-            await event.reply("Usage: .drama\\nCharacter 1: dialogue\\nCharacter 2: dialogue")
+            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
             return
         msg = await event.reply("🎭 " + lines[0][:900])
         for line in lines[1:]:
@@ -1553,7 +1553,7 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             try: await msg.edit("🎭 " + line[:900])
             except Exception: break
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\\s+(.+))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
     async def cmd_pacman(event):
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id): return
