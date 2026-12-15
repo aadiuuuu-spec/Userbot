@@ -330,11 +330,13 @@ async def _log_saved(user_client, message):
         print(f"[WORDSEEK] Saved Messages log failed: {exc}")
 
 
-async def _find_latest_board(user_client, chat_id, limit=25):
+async def _find_latest_board(user_client, chat_id, limit=25, include_empty=False):
     async for message in user_client.iter_messages(chat_id, limit=limit):
         rows, length = extract_from_raw_bytes(message)
         if rows and length:
             return message, rows, length
+        if include_empty and length and (getattr(message, "reply_markup", None) or "word" in (message.raw_text or "").lower()):
+            return message, [], length
     return None, [], 0
 
 
@@ -431,10 +433,10 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         target = await event.get_reply_message() if event.is_reply else None
         rows, length = extract_from_raw_bytes(target) if target else ([], 0)
         if not rows:
-            target, rows, length = await _find_latest_board(user_client, chat_id)
+            target, rows, length = await _find_latest_board(user_client, chat_id, include_empty=True)
         if override:
             length = int(override)
-        if target is None or not rows or not length:
+        if target is None or not length:
             await event.reply("Active WordSeek board nahi mila. Board par reply karke .g bhejein.")
             return
 
