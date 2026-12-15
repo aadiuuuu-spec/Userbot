@@ -1572,23 +1572,71 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
         self_id = await refresh_self_id()
         if not _is_authorized(event.sender_id, self_id):
             return
+
+        # Accept scripts after the command or from a replied-to message.
         raw = event.raw_text or ""
-        script = raw.split("\n", 1)[1].strip() if "\n" in raw else ""
-        lines = [x.strip() for x in script.splitlines() if x.strip()][:20]
-        if not lines:
-            await event.reply("Usage: .drama\nCharacter 1: dialogue\nCharacter 2: dialogue")
-            return
+        command_parts = raw.split(None, 1)
+        script = command_parts[1].strip() if len(command_parts) > 1 else ""
         replied = await event.get_reply_message() if event.is_reply else None
-        msg = await client.send_message(
-            event.chat_id, "🎬  𝗦𝗖𝗘𝗡𝗘 𝟬𝟭\n\n🎭  " + lines[0][:850],
-            reply_to=replied.id if replied else None, parse_mode=None,
-        )
+        if not script and replied:
+            script = (getattr(replied, "raw_text", None)
+                      or getattr(replied, "message", None) or "").strip()
+
+        # A single-line script may use | as a scene separator.
+        source_lines = script.split("|") if script and "\n" not in script and "|" in script else script.splitlines()
+        lines = [line.strip() for line in source_lines if line.strip()][:20]
+        if not lines:
+            prefix_text = CMD_PREFIX or "."
+            await _reply_temp(
+                event,
+                f"Usage: {prefix_text}drama\nCharacter 1: dialogue\n"
+                f"Character 2: dialogue\n\nOr reply to a message containing the script.",
+            )
+            return
+
+        reply_to = replied.id if replied else None
+        try:
+            msg = await client.send_message(
+                event.chat_id,
+                "🎬  𝗗𝗥𝗔𝗠𝗔 𝗦𝗧𝗔𝗥𝗧𝗘𝗗\n\n"
+                f"🎭  𝗦𝗖𝗘𝗡𝗘 𝟬𝟭\n{lines[0][:650]}",
+                reply_to=reply_to, parse_mode=None, link_preview=False,
+            )
+        except Exception as exc:
+            logger.warning("Drama could not start in chat %s: %s", event.chat_id, exc)
+            await _reply_temp(event, f"Drama start failed: {type(exc).__name__}: {exc}")
+            return
+
+        rendered = [lines[0][:650]]
         for index, line in enumerate(lines[1:], start=2):
-            await asyncio.sleep(0.92)
+            await asyncio.sleep(0.9)
+            scene = f"🎬  𝗗𝗥𝗔𝗠𝗔\n\n🎭  𝗦𝗖𝗘𝗡𝗘 {index:02d}\n{line[:650]}"
             try:
-                await msg.edit(f"🎬  𝗦𝗖𝗘𝗡𝗘 {index:02d}\n\n🎭  {line[:850]}", parse_mode=None)
-            except Exception:
-                break
+                await msg.edit(scene, parse_mode=None, link_preview=False)
+                rendered.append(line[:650])
+            except Exception as exc:
+                # Continue if Telegram refuses to edit the current message.
+                logger.info("Drama edit fallback at scene %s: %s", index, exc)
+                try:
+                    msg = await client.send_message(
+                        event.chat_id, scene, reply_to=reply_to,
+                        parse_mode=None, link_preview=False,
+                    )
+                    rendered.append(line[:650])
+                except Exception as send_exc:
+                    logger.warning("Drama stopped at scene %s: %s", index, send_exc)
+                    await _reply_temp(event, f"Drama stopped at scene {index}: {type(send_exc).__name__}")
+                    return
+
+        # Leave the complete script visible after the scene animation.
+        transcript = "🎬  𝗗𝗥𝗔𝗠𝗔 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n" + "\n\n".join(
+            f"🎭  {line}" for line in rendered
+        )
+        if len(transcript) <= 4000:
+            try:
+                await msg.edit(transcript, parse_mode=None, link_preview=False)
+            except Exception as exc:
+                logger.debug("Drama final transcript edit skipped: %s", exc)
 
     @client.on(events.NewMessage(pattern=rf"^{pfx}pacman(?:\s+(.+))?$"))
     async def cmd_pacman(event):
