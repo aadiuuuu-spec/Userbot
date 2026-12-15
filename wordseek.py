@@ -242,7 +242,2400 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     # 3. /SEARCH COMMAND
     # ==========================================
-    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/search(?:\s+([3-7]))?$'))
+    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}search(?:\s+([3-7]))?))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}g(?:\s+([3-7]))?))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}s))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}raw))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_search(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        try:
+            override_len = event.pattern_match.group(1)
+            game_rows = []
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                game_rows, length = extract_from_raw_bytes(reply)
+    
+            if not game_rows:
+                async for msg in client.iter_messages(event.chat_id, limit=15):
+                    game_rows, length = extract_from_raw_bytes(msg)
+                    if game_rows:
+                        break
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not game_rows:
+                await event.delete()
+                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
+                return
+    
+            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+            if not matches:
+                await event.delete()
+                await log_to_saved(
+                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
+                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
+                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
+                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
+                )
+                return
+    
+            best = matches[0]
+            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
+    
+            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
+            if alternatives:
+                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
+    
+            await event.reply(response)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
+    
+    
+    # ==========================================
+    # 4. /G AUTO-SOLVER ENGINE
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
+    async def handle_auto_game(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        chat_id = event.chat_id
+        if chat_id in active_games:
+            await event.delete()
+            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+            return
+    
+        try:
+            override_len = event.pattern_match.group(1)
+            target_msg = None
+            length = 0
+    
+            if event.is_reply:
+                reply = await event.get_reply_message()
+                r_rows, r_len = extract_from_raw_bytes(reply)
+                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
+                    target_msg = reply
+                    length = r_len
+    
+            if not target_msg:
+                async for msg in client.iter_messages(chat_id, limit=15):
+                    r_rows, r_len = extract_from_raw_bytes(msg)
+                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
+                        target_msg = msg
+                        length = r_len
+                        break
+    
+            await event.delete()
+    
+            if not target_msg:
+                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
+                return
+    
+            if override_len:
+                length = int(override_len)
+    
+            if not (3 <= length <= 7):
+                length = 4
+    
+            active_games.add(chat_id)
+            tried_words = set()
+            current_msg = target_msg
+    
+            while chat_id in active_games:
+                raw_txt = (current_msg.raw_text or "").lower()
+    
+                # Stop cleanly if game already completed
+                if any(k in raw_txt for k in WIN_KEYWORDS):
+                    break
+    
+                game_rows, detected_len = extract_from_raw_bytes(current_msg)
+                if not override_len and (3 <= detected_len <= 7):
+                    length = detected_len
+    
+                if not game_rows:
+                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
+                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
+                    known_green, yellows, reds = ['.'] * length, set(), set()
+                else:
+                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
+    
+                candidates = [w for w in candidates if w not in tried_words]
+    
+                if not candidates:
+                    await log_to_saved(
+                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
+                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    )
+                    break
+    
+                best_word = candidates[0]
+                tried_words.add(best_word)
+    
+                sent_msg = await client.send_message(chat_id, best_word)
+    
+                next_msg = None
+                game_finished = False
+    
+                for _ in range(16):
+                    if chat_id not in active_games:
+                        break
+                    await asyncio.sleep(0.5)
+                    async for msg in client.iter_messages(chat_id, limit=6):
+                        if msg.id > sent_msg.id:
+                            m_text = (msg.raw_text or "").lower()
+                            if any(k in m_text for k in WIN_KEYWORDS):
+                                game_finished = True
+                                next_msg = msg
+                                break
+                            if "is not a valid" in m_text:
+                                next_msg = "INVALID"
+                                break
+                            new_rows, _ = extract_from_raw_bytes(msg)
+                            if new_rows or "guesses" in m_text:
+                                next_msg = msg
+                                break
+                    if next_msg:
+                        break
+    
+                if game_finished or chat_id not in active_games:
+                    break
+    
+                if next_msg == "INVALID":
+                    continue
+                elif next_msg is None:
+                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                    break
+                else:
+                    current_msg = next_msg
+                    await asyncio.sleep(1.8)
+    
+        except Exception as e:
+            print(traceback.format_exc())
+            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+        finally:
+            active_games.discard(chat_id)
+    
+    
+    # ==========================================
+    # 5. /S (STOP) & /RAW COMMANDS
+    # ==========================================
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
+    async def stop_game_handler(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        await event.delete()
+        if event.chat_id in active_games:
+            active_games.discard(event.chat_id)
+            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        else:
+            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
+    
+    
+    @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
+    async def inspect_raw_packet(event):
+        self_id = await refresh_self_id()
+        if not is_authorized(event.sender_id, self_id):
+            return
+        if not event.is_reply:
+            await event.delete()
+            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+            return
+    
+        reply = await event.get_reply_message()
+        raw_bytes = bytes(reply)
+        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
+        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
+        await event.delete()
+        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
+    
+))
     async def handle_auto_search(event):
         self_id = await refresh_self_id()
         if not is_authorized(event.sender_id, self_id):
