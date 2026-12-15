@@ -476,9 +476,15 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
                 if any(word in current_text for word in WIN_KEYWORDS):
                     await _log_saved(user_client, f"WordSeek finished in chat {chat_id}.")
                     break
+                if any(word in current_text for word in END_KEYWORDS):
+                    await _log_saved(user_client, f"WordSeek game already ended in chat {chat_id}; no further guesses sent.")
+                    break
 
-                rows, detected = extract_from_raw_bytes(current)
-                if rows and detected and not override:
+                rows, detected = extract_from_raw_bytes(current, length_hint=length)
+                if rows and detected:
+                    if detected != length:
+                        await _log_saved(user_client, f"WordSeek board length changed unexpectedly in chat {chat_id}: {length} -> {detected}; stopped safely.")
+                        break
                     length = detected
                 if not MIN_LENGTH <= length <= MAX_LENGTH:
                     await _log_saved(user_client, f"WordSeek could not confirm word length in chat {chat_id}.")
