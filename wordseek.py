@@ -182,7 +182,7 @@ def _extract_status_tokens(raw_bytes: bytes) -> list[tuple[str, str]]:
     return result
 
 
-def extract_from_raw_bytes(msg):
+def extract_from_raw_bytes(msg, length_hint=None):
     if msg is None:
         return [], 0
     try:
@@ -207,7 +207,7 @@ def extract_from_raw_bytes(msg):
     if not tokens:
         return [], detect_word_length(msg)
 
-    length = detect_word_length(msg, len(tokens))
+    length = length_hint or detect_word_length(msg, len(tokens))
     if not length:
         divisors = [
             size for size in range(MIN_LENGTH, MAX_LENGTH + 1)
@@ -330,9 +330,9 @@ async def _log_saved(user_client, message):
         print(f"[WORDSEEK] Saved Messages log failed: {exc}")
 
 
-async def _find_latest_board(user_client, chat_id, limit=25, include_empty=False):
+async def _find_latest_board(user_client, chat_id, limit=25, include_empty=False, length_hint=None):
     async for message in user_client.iter_messages(chat_id, limit=limit):
-        rows, length = extract_from_raw_bytes(message)
+        rows, length = extract_from_raw_bytes(message, length_hint=length_hint)
         if rows and length:
             return message, rows, length
         if include_empty and length and (getattr(message, "reply_markup", None) or "word" in (message.raw_text or "").lower()):
@@ -392,12 +392,15 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
             await event.reply("WordSeek dictionary is unavailable. Check Railway network access or deploy words_alpha.txt.")
             return
         override = event.pattern_match.group(1)
+        length_hint = int(override) if override else None
         target = await event.get_reply_message() if event.is_reply else None
-        rows, length = extract_from_raw_bytes(target) if target else ([], 0)
+        rows, length = extract_from_raw_bytes(target, length_hint=length_hint) if target else ([], 0)
         if not rows:
-            target, rows, length = await _find_latest_board(user_client, event.chat_id)
+            target, rows, length = await _find_latest_board(
+                user_client, event.chat_id, length_hint=length_hint
+            )
         if override:
-            length = int(override)
+            length = length_hint
         if not rows or not length:
             await event.reply("Board detect nahi hua. Active WordSeek grid par reply karke .search bhejein. .raw se diagnostics dekhein.")
             return
@@ -430,12 +433,15 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
             return
 
         override = event.pattern_match.group(1)
+        length_hint = int(override) if override else None
         target = await event.get_reply_message() if event.is_reply else None
-        rows, length = extract_from_raw_bytes(target) if target else ([], 0)
+        rows, length = extract_from_raw_bytes(target, length_hint=length_hint) if target else ([], 0)
         if not rows:
-            target, rows, length = await _find_latest_board(user_client, chat_id, include_empty=True)
+            target, rows, length = await _find_latest_board(
+                user_client, chat_id, include_empty=True, length_hint=length_hint
+            )
         if override:
-            length = int(override)
+            length = length_hint
         if target is None or not length:
             await event.reply("Active WordSeek board nahi mila. Board par reply karke .g bhejein.")
             return
