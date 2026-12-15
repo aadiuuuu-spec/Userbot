@@ -1,4 +1,5 @@
 name: WordSeek checks
+# Re-run after fixing the command-prefix syntax
 
 on:
   push:
