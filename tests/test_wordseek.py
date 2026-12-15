@@ -28,7 +28,7 @@ def load_wordseek_functions():
         "re": re,
         "Counter": Counter,
         "defaultdict": defaultdict,
-        "ALL_WORDS": {"CLANG", "CLEAN", "CRANE", "PLANT", "ALLOT", "APPLE"},
+        "ALL_WORDS": {"CLANG", "CLEAN", "CRANE", "PLANT", "ALLOT", "APPLE", "BANAL"},
         "_WORD_FREQUENCY": Counter("ETAOINSHRDLU"),
         "MIN_LENGTH": 3,
         "MAX_LENGTH": 7,
@@ -115,14 +115,14 @@ class WordSeekTests(unittest.TestCase):
     def test_duplicate_letter_feedback_sets_maximum_count(self):
         rows = [[
             ("yellow", "A"),
-            ("red", "A"),
-            ("green", "L"),
             ("red", "O"),
+            ("red", "A"),
             ("red", "T"),
+            ("red", "S"),
         ]]
         matches, _, _, _ = self.fn["get_matches_from_board"](rows, 5)
-        self.assertNotIn("ALLOT", matches)
-        self.assertNotIn("APPLE", matches)
+        # One yellow plus one grey A caps the answer at one A.
+        self.assertNotIn("BANAL", matches)
 
 
 if __name__ == "__main__":
