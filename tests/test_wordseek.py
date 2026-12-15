@@ -70,6 +70,12 @@ class WordSeekTests(unittest.TestCase):
         msg = FakeMessage("A game board without length")
         self.assertEqual(self.fn["detect_word_length"](msg), 0)
 
+    def test_explicit_length_hint_handles_empty_first_board(self):
+        msg = FakeMessage("New game")
+        rows, length = self.fn["extract_from_raw_bytes"](msg, length_hint=5)
+        self.assertEqual(rows, [])
+        self.assertEqual(length, 5)
+
     def test_extracts_status_tokens_from_original_callback_shape(self):
         payload = (
             b"button:green:C button:yellow:A button:red:T "
