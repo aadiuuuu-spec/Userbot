@@ -142,23 +142,23 @@ def _button_text_rows(msg) -> list[list[str]]:
 
 
 def detect_word_length(msg, total_tokens: int = 0) -> int:
+    """Infer board size only from explicit or unambiguous evidence."""
     if msg is None:
         return 0
-    text_blob = " ".join((
-        getattr(msg, "raw_text", "") or "",
-        getattr(msg, "message", "") or "",
-    ))
-    match = re.search(
-        r"\b([3-7])\s*-?\s*letter(?:\s+word)?\b",
-        text_blob, re.IGNORECASE,
-    )
+    text_blob = " ".join((getattr(msg, "raw_text", "") or "", getattr(msg, "message", "") or ""))
+    match = re.search(r"\\b([3-7])\\s*-?\\s*letter(?:\\s+word)?\\b", text_blob, re.IGNORECASE)
     if match:
         return int(match.group(1))
-
-    row_sizes = [
-        len(row) for row in _button_text_rows(msg)
-        if MIN_LENGTH <= len(row) <= MAX_LENGTH
-    ]
+    guess_match = re.search(r"(\\d+)\\s*/\\s*\\d+\\s*guesses?", text_blob, re.IGNORECASE)
+    if guess_match and total_tokens:
+        guess_count = int(guess_match.group(1))
+        if guess_count and total_tokens % guess_count == 0:
+            candidate = total_tokens // guess_count
+            if MIN_LENGTH <= candidate <= MAX_LENGTH:
+                return candidate
+    row_sizes = [len(getattr(row, "buttons", []) or []) for row in getattr(getattr(msg, "reply_markup", None), "rows", []) or [] if MIN_LENGTH <= len(getattr(row, "buttons", []) or []) <= MAX_LENGTH]
+    if not row_sizes:
+        row_sizes = [len(row) for row in _button_text_rows(msg) if MIN_LENGTH <= len(row) <= MAX_LENGTH]
     if row_sizes:
         counts = Counter(row_sizes)
         length, count = counts.most_common(1)[0]
@@ -183,8 +183,36 @@ def _extract_status_tokens(raw_bytes: bytes) -> list[tuple[str, str]]:
 
 
 def extract_from_raw_bytes(msg, length_hint=None):
+    """Extract callback tiles without collapsing repeated letters or rows."""
     if msg is None:
-        return [], 0
+        return [], (length_hint or 0)
+    button_rows = []
+    markup = getattr(msg, "reply_markup", None)
+    for row in getattr(markup, "rows", []) or []:
+        parsed = []
+        for button in getattr(row, "buttons", []) or []:
+            data = getattr(button, "data", None)
+            if isinstance(data, str):
+                data = data.encode("utf-8", errors="ignore")
+            if isinstance(data, bytes):
+                parsed.extend(_extract_status_tokens(data))
+        if parsed:
+            button_rows.append(parsed)
+    # Structured callback data is the authoritative source. Parsing bytes too
+    # would double-count the same Telegram button payload.
+    if button_rows:
+        total = sum(len(row) for row in button_rows)
+        length = length_hint or detect_word_length(msg, total)
+        if not length:
+            sizes = [len(row) for row in button_rows if MIN_LENGTH <= len(row) <= MAX_LENGTH]
+            counts = Counter(sizes)
+            if counts:
+                candidate, count = counts.most_common(1)[0]
+                if len(counts) == 1 or count > len(sizes) / 2:
+                    length = candidate
+        if not length:
+            return [], 0
+        return [row for row in button_rows if len(row) == length], length
     try:
         raw_bytes = bytes(msg)
     except Exception:
@@ -192,38 +220,19 @@ def extract_from_raw_bytes(msg, length_hint=None):
             raw_bytes = str(msg.to_dict()).encode("utf-8", errors="ignore")
         except Exception:
             raw_bytes = b""
-
     tokens = _extract_status_tokens(raw_bytes)
-    markup = getattr(msg, "reply_markup", None)
-    for row in getattr(markup, "rows", []) or []:
-        for button in getattr(row, "buttons", []) or []:
-            data = getattr(button, "data", None)
-            if isinstance(data, str):
-                data = data.encode("utf-8", errors="ignore")
-            if isinstance(data, bytes):
-                tokens.extend(_extract_status_tokens(data))
-    tokens = list(dict.fromkeys(tokens))
-
     if not tokens:
         return [], (length_hint or detect_word_length(msg))
-
     length = length_hint or detect_word_length(msg, len(tokens))
     if not length:
-        divisors = [
-            size for size in range(MIN_LENGTH, MAX_LENGTH + 1)
-            if len(tokens) >= size and len(tokens) % size == 0
-        ]
+        divisors = [size for size in range(MIN_LENGTH, MAX_LENGTH + 1) if len(tokens) >= size and len(tokens) % size == 0]
         if len(divisors) == 1:
             length = divisors[0]
         else:
             return [], 0
-
-    rows = []
-    for offset in range(0, len(tokens), length):
-        chunk = tokens[offset:offset + length]
-        if len(chunk) == length:
-            rows.append(chunk)
-    return rows, length
+    if len(tokens) % length:
+        return [], length
+    return [tokens[i:i + length] for i in range(0, len(tokens), length)], length
 
 
 def solve_wordseek(length, green_pat, minimum_counts, maximum_counts=None, bad_positions=None):
@@ -341,10 +350,15 @@ async def _find_latest_board(user_client, chat_id, limit=25, include_empty=False
 
 
 async def _wait_for_update(user_client, chat_id, sent, current,
-                           previous_signature, board_sender_id, timeout=16):
+                           previous_signature, board_sender_id, game_key=None,
+                           length_hint=None, timeout=16):
     for _ in range(timeout * 2):
+        if game_key is not None and game_key not in _ACTIVE_GAMES:
+            return None, "STOPPED"
         await asyncio.sleep(0.5)
-        # Some game bots edit the original board instead of sending a new one.
+        if game_key is not None and game_key not in _ACTIVE_GAMES:
+            return None, "STOPPED"
+        # Some WordSeek bots edit the original board message in place.
         if current is not None:
             try:
                 refreshed = await user_client.get_messages(chat_id, ids=current.id)
@@ -354,23 +368,26 @@ async def _wait_for_update(user_client, chat_id, sent, current,
                         return refreshed, "WIN"
                     if any(word in text for word in INVALID_KEYWORDS):
                         return refreshed, "INVALID"
-                    rows, length = extract_from_raw_bytes(refreshed)
+                    if "game over" in text or "no guesses left" in text:
+                        return refreshed, "END"
+                    rows, length = extract_from_raw_bytes(refreshed, length_hint=length_hint)
                     if rows and length:
                         return refreshed, "BOARD"
             except Exception:
                 pass
-
         async for message in user_client.iter_messages(chat_id, limit=12):
             if message.id <= sent.id:
                 continue
-            if board_sender_id and message.sender_id != board_sender_id:
+            if board_sender_id is not None and message.sender_id != board_sender_id:
                 continue
             text = (message.raw_text or "").lower()
             if any(word in text for word in WIN_KEYWORDS):
                 return message, "WIN"
             if any(word in text for word in INVALID_KEYWORDS):
                 return message, "INVALID"
-            rows, length = extract_from_raw_bytes(message)
+            if "game over" in text or "no guesses left" in text:
+                return message, "END"
+            rows, length = extract_from_raw_bytes(message, length_hint=length_hint)
             if rows and length:
                 return message, "BOARD"
     return None, "TIMEOUT"
@@ -487,13 +504,18 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
                 sent = await user_client.send_message(chat_id, guess)
                 updated, state = await _wait_for_update(
                     user_client, chat_id, sent, current, previous,
-                    board_sender_id,
+                    board_sender_id, game_key=game_key, length_hint=length,
                 )
                 if state == "WIN":
                     await _log_saved(user_client, f"WordSeek solved in chat {chat_id}: {guess}.")
                     break
+                if state == "END":
+                    await _log_saved(user_client, f"WordSeek game ended in chat {chat_id}; solver stopped.")
+                    break
                 if state == "INVALID":
                     continue
+                if state == "STOPPED":
+                    break
                 if state != "BOARD" or updated is None:
                     await _log_saved(
                         user_client,
@@ -535,14 +557,18 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         rows, length = extract_from_raw_bytes(target)
         button_rows = _button_text_rows(target)
         button_text = " | ".join(" / ".join(row) for row in button_rows[:8]) or "none"
-        statuses = " ".join(
-            f"{status}:{letter}" for row in rows for status, letter in row
-        ) or "none"
+        statuses = " ".join(f"{status}:{letter}" for row in rows for status, letter in row) or "none"
+        try:
+            raw_bytes = bytes(target)
+        except Exception:
+            raw_bytes = b""
+        raw_parts = re.findall(rb"[A-Za-z0-9_:]{2,}", raw_bytes)
+        raw_dump = ", ".join(part.decode("utf-8", errors="replace") for part in raw_parts[:45]) or "none"
         await event.reply(
-            f"WordSeek diagnostics\nMessage: {target.id}\n"
-            f"Sender: {target.sender_id}\nLength: {length or 'unknown'}\n"
-            f"Rows: {len(rows)}\nStatuses: {statuses[:900]}\n"
-            f"Buttons: {button_text[:900]}"
+            f"WordSeek diagnostics\\nMessage: {target.id}\\n"
+            f"Sender: {target.sender_id}\\nLength: {length or 'unknown'}\\n"
+            f"Rows: {len(rows)}\\nStatuses: {statuses[:650]}\\n"
+            f"Buttons: {button_text[:500]}\\nRaw packet: {raw_dump[:900]}"
         )
 
     return True
