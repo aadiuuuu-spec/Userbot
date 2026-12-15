@@ -17,7 +17,8 @@ STATUS_YELLOW = {"yellow", "present", "misplaced", "wrong_position"}
 STATUS_RED = {"absent", "red", "wrong", "gray", "grey"}
 ALL_STATUSES = STATUS_GREEN | STATUS_YELLOW | STATUS_RED
 WIN_KEYWORDS = ("congrats", "congratulations", "guessed the word", "guessed it",
-                "game over", "the word was", "correct word", "won!", "you win")
+                "the word was", "correct word", "won!", "you win")
+END_KEYWORDS = ("game over", "no guesses left", "30/30 guesses")
 INVALID_KEYWORDS = ("is not a valid", "not a valid word", "invalid word")
 
 ALL_WORDS: set[str] = set()
@@ -146,10 +147,10 @@ def detect_word_length(msg, total_tokens: int = 0) -> int:
     if msg is None:
         return 0
     text_blob = " ".join((getattr(msg, "raw_text", "") or "", getattr(msg, "message", "") or ""))
-    match = re.search(r"\\b([3-7])\\s*-?\\s*letter(?:\\s+word)?\\b", text_blob, re.IGNORECASE)
+    match = re.search(r"\b([3-7])\s*-?\s*letter(?:\s+word)?\b", text_blob, re.IGNORECASE)
     if match:
         return int(match.group(1))
-    guess_match = re.search(r"(\\d+)\\s*/\\s*\\d+\\s*guesses?", text_blob, re.IGNORECASE)
+    guess_match = re.search(r"(\d+)\s*/\s*\d+\s*guesses?", text_blob, re.IGNORECASE)
     if guess_match and total_tokens:
         guess_count = int(guess_match.group(1))
         if guess_count and total_tokens % guess_count == 0:
@@ -368,7 +369,7 @@ async def _wait_for_update(user_client, chat_id, sent, current,
                         return refreshed, "WIN"
                     if any(word in text for word in INVALID_KEYWORDS):
                         return refreshed, "INVALID"
-                    if "game over" in text or "no guesses left" in text:
+                    if any(word in text for word in END_KEYWORDS):
                         return refreshed, "END"
                     rows, length = extract_from_raw_bytes(refreshed, length_hint=length_hint)
                     if rows and length:
@@ -385,7 +386,7 @@ async def _wait_for_update(user_client, chat_id, sent, current,
                 return message, "WIN"
             if any(word in text for word in INVALID_KEYWORDS):
                 return message, "INVALID"
-            if "game over" in text or "no guesses left" in text:
+            if any(word in text for word in END_KEYWORDS):
                 return message, "END"
             rows, length = extract_from_raw_bytes(message, length_hint=length_hint)
             if rows and length:
