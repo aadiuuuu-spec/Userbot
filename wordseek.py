@@ -60,7 +60,7 @@ def _extract_board(message):
     tokens = re.findall(rb"[A-Za-z0-9_]{1,12}:([A-Za-z_]+):([A-Za-z])(?![A-Za-z0-9_])", raw)
     items = [(s.decode("ascii", "ignore").lower(), c.decode("ascii").upper()) for s, c in tokens]
     text = getattr(message, "raw_text", None) or getattr(message, "message", "") or ""
-    match = re.search(r"([3-7])\\s*-?\\s*letter", text, re.IGNORECASE)
+    match = re.search(r"([3-7])\s*-?\s*letter", text, re.IGNORECASE)
     length = int(match.group(1)) if match else 0
     markup = getattr(message, "reply_markup", None)
     for row in getattr(markup, "rows", None) or []:
@@ -115,7 +115,7 @@ def _solve(board, length, words):
 def register_wordseek_handlers(client, prefix, refresh_self_id, is_authorized):
     pfx = re.escape(prefix or ".")
 
-    @client.on(events.NewMessage(pattern=rf"^{pfx}search(?:\\s+([3-7]))?$"))
+    @client.on(events.NewMessage(pattern=rf"^{pfx}search(?:\s+([3-7]))?$"))
     async def wordseek_search(event):
         self_id = await refresh_self_id()
         if not is_authorized(event.sender_id, self_id):
