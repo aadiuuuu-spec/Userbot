@@ -1599,6 +1599,10 @@ def _register_handlers(client: TelegramClient, owner_key: int) -> None:
             f"𝗣𝗢𝗪𝗘𝗥 𝗨𝗣\n\n·  🟡  ·  ·  ·  ·\n{value}",
             f"𝗙𝗜𝗡𝗔𝗟 𝗦𝗧𝗥𝗘𝗧𝗖𝗛\n\n·  ·  🟡  ·  ·  ·\n{value}",
         ], "🏆", f"🏆  𝗟𝗘𝗩𝗘𝗟 𝗖𝗢𝗠𝗣𝗟𝗘𝗧𝗘\n\n✨  Nice run, {value}!")
+    # Passive WordSeek tools; no automatic guesses are sent.
+    from wordseek import register_wordseek_handlers
+    register_wordseek_handlers(client, pfx, refresh_self_id, _is_authorized)
+
     @client.on(events.NewMessage(incoming=True))
     async def watcher_automation(event):
         self_id = await refresh_self_id()
