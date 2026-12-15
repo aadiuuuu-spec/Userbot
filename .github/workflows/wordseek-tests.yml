@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "wordseek.py"
+      - "userbot.py"
       - "tests/test_wordseek.py"
       - ".github/workflows/wordseek-tests.yml"
   push:
@@ -23,5 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Compile changed Python modules
+        run: python -m py_compile userbot.py wordseek.py
       - name: Run WordSeek regression tests
         run: python -m unittest discover -s tests -p "test_wordseek.py" -v
