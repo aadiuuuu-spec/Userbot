@@ -236,7 +236,9 @@ def get_matches_from_board(game_rows, length):
 
 
 
-def register_wordseek_handlers(client, prefix, refresh_self_id, is_authorized):
+def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authorized):
+    global client
+    client = user_client
     # ==========================================
     # 3. /SEARCH COMMAND
     # ==========================================
