@@ -1,456 +1,540 @@
-import os
-import urllib.request
+"""WordSeek integration for the multi-session Telethon userbot."""
+from __future__ import annotations
+
 import asyncio
 import re
-import traceback
-from collections import defaultdict
+import urllib.request
+from collections import Counter, defaultdict
+from pathlib import Path
+
 from telethon import events
-try:
-    import nltk
-except ImportError:
-    nltk = None
 
-# ==========================================
-# 1. MAX LEXICON LOADER (3.7 LAKH+ WORDS)
-# ==========================================
-DICT_FILE = "words_alpha.txt"
 DICT_URL = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
+DICT_FILE = Path(__file__).resolve().with_name("words_alpha.txt")
+MIN_LENGTH, MAX_LENGTH = 3, 7
+STATUS_GREEN = {"correct", "match", "green"}
+STATUS_YELLOW = {"yellow", "present", "misplaced", "wrong_position"}
+STATUS_RED = {"absent", "red", "wrong", "gray", "grey"}
+ALL_STATUSES = STATUS_GREEN | STATUS_YELLOW | STATUS_RED
+WIN_KEYWORDS = ("congrats", "congratulations", "guessed the word", "guessed it",
+                "game over", "the word was", "correct word", "won!", "you win")
+INVALID_KEYWORDS = ("is not a valid", "not a valid word", "invalid word")
+
+ALL_WORDS: set[str] = set()
+_WORD_FREQUENCY: Counter[str] = Counter()
+_LEXICON_LOCK = asyncio.Lock()
+_LEXICON_READY = False
+_ACTIVE_GAMES: set[tuple[int, int]] = set()
 
 
-def load_max_lexicon():
-    lexicon = set()
+def _read_word_file(path: Path) -> set[str]:
+    result = set()
+    with path.open("r", encoding="utf-8", errors="ignore") as handle:
+        for line in handle:
+            word = line.strip().upper()
+            if MIN_LENGTH <= len(word) <= MAX_LENGTH and word.isalpha():
+                result.add(word)
+    return result
 
-    if not os.path.exists(DICT_FILE):
-        print("⚡ Downloading 370k+ Master Lexicon...")
+
+def load_max_lexicon() -> set[str]:
+    """Load the supplied list or fetch it; NLTK is strictly optional."""
+    words = set()
+    if DICT_FILE.is_file() and DICT_FILE.stat().st_size:
         try:
-            urllib.request.urlretrieve(DICT_URL, DICT_FILE)
-        except Exception as e:
-            print(f"⚠️ Lexicon download skipped ({e}), using NLTK + WordNet fallback.")
+            words = _read_word_file(DICT_FILE)
+        except OSError as exc:
+            print(f"[WORDSEEK] Local dictionary read failed: {exc}")
 
-    if os.path.exists(DICT_FILE):
-        with open(DICT_FILE, "r", encoding="utf-8") as f:
-            for line in f:
-                w = line.strip().upper()
-                if 3 <= len(w) <= 7 and w.isalpha():
-                    lexicon.add(w)
+    if not words:
+        try:
+            request = urllib.request.Request(
+                DICT_URL, headers={"User-Agent": "WordSeek/1.0"}
+            )
+            with urllib.request.urlopen(request, timeout=25) as response:
+                payload = response.read()
+            words = {
+                line.decode("ascii", errors="ignore").strip().upper()
+                for line in payload.splitlines()
+            }
+            words = {
+                word for word in words
+                if MIN_LENGTH <= len(word) <= MAX_LENGTH and word.isalpha()
+            }
+            if words:
+                try:
+                    DICT_FILE.write_bytes(payload)
+                except OSError as exc:
+                    print(f"[WORDSEEK] Dictionary cache failed: {exc}")
+        except Exception as exc:
+            print(f"[WORDSEEK] Dictionary download failed: {exc}")
 
-    try:
-        if nltk is None:
-            raise LookupError('NLTK is not installed')
-        from nltk.corpus import words, wordnet
-        lexicon.update(w.upper() for w in words.words() if 3 <= len(w) <= 7 and w.isalpha())
-        lexicon.update(w.upper() for w in wordnet.all_lemma_names() if 3 <= len(w) <= 7 and w.isalpha())
-    except LookupError:
-        nltk.download('words', quiet=True)
-        nltk.download('wordnet', quiet=True)
-        from nltk.corpus import words, wordnet
-        lexicon.update(w.upper() for w in words.words() if 3 <= len(w) <= 7 and w.isalpha())
-        lexicon.update(w.upper() for w in wordnet.all_lemma_names() if 3 <= len(w) <= 7 and w.isalpha())
+    if not words:
+        try:
+            from nltk.corpus import words as nltk_words
+            words = {
+                word.upper() for word in nltk_words.words()
+                if MIN_LENGTH <= len(word) <= MAX_LENGTH and word.isalpha()
+            }
+        except Exception as exc:
+            print(f"[WORDSEEK] Optional NLTK fallback unavailable: {exc}")
 
-    # Generate common inflections cleanly
-    base_words = list(lexicon)
-    for w in base_words:
-        if len(w) <= 6:
-            lexicon.add(w + "S")
-        if len(w) <= 5:
-            lexicon.add(w + "ED")
-            lexicon.add(w + "ER")
-            if w.endswith("E"):
-                lexicon.add(w + "D")
-                lexicon.add(w + "R")
-        if len(w) <= 4:
-            lexicon.add(w + "ING")
-            if w.endswith("E"):
-                lexicon.add(w[:-1] + "ING")
+    if not words:
+        raise RuntimeError(
+            "No word list loaded. Deploy words_alpha.txt or allow Railway "
+            "to download the dictionary source."
+        )
 
-    return {w for w in lexicon if 3 <= len(w) <= 7}
-
-
-try:
-    ALL_WORDS = load_max_lexicon()
-except Exception as exc:
-    ALL_WORDS = set()
-    print(f"[WORDSEEK] Dictionary load failed: {exc}")
-
-active_games = set()
-
-WIN_KEYWORDS = (
-    "congrats",
-    "guessed the word",
-    "guessed it",
-    "game over",
-    "30/30 guesses",
-    "the word was",
-    "correct word",
-    "won!",
-    "you win",
-)
+    additions = set()
+    for word in words:
+        if len(word) <= 6:
+            additions.add(word + "S")
+        if len(word) <= 5:
+            additions.update((word + "ED", word + "ER"))
+            if word.endswith("E"):
+                additions.update((word + "D", word + "R"))
+        if len(word) <= 4:
+            additions.add(word + "ING")
+            if word.endswith("E"):
+                additions.add(word[:-1] + "ING")
+    words.update(
+        word for word in additions
+        if MIN_LENGTH <= len(word) <= MAX_LENGTH and word.isalpha()
+    )
+    return words
 
 
-async def log_to_saved(text: str):
-    """Send all errors/halts directly to Saved Messages silently."""
-    try:
-        await client.send_message("me", text)
-    except Exception:
-        print(f"[SAVED_LOG_FAILED] {text}")
+async def ensure_lexicon() -> bool:
+    global ALL_WORDS, _WORD_FREQUENCY, _LEXICON_READY
+    if _LEXICON_READY and ALL_WORDS:
+        return True
+    async with _LEXICON_LOCK:
+        if _LEXICON_READY and ALL_WORDS:
+            return True
+        try:
+            loaded = await asyncio.to_thread(load_max_lexicon)
+            if not loaded:
+                return False
+            ALL_WORDS = loaded
+            _WORD_FREQUENCY = Counter(
+                letter for word in loaded for letter in set(word)
+            )
+            _LEXICON_READY = True
+            print(f"[WORDSEEK] Loaded {len(ALL_WORDS):,} words (3-7 letters)")
+            return True
+        except Exception as exc:
+            print(f"[WORDSEEK] Lexicon unavailable: {exc}")
+            return False
 
 
-# ==========================================
-# 2. PACKET & BOARD PARSER (3-7 LETTERS)
-# ==========================================
-def detect_word_length(msg, total_tokens=0):
-    if not msg:
+def _button_text_rows(msg) -> list[list[str]]:
+    markup = getattr(msg, "reply_markup", None)
+    result = []
+    for row in getattr(markup, "rows", []) or []:
+        values = [
+            str(getattr(button, "text"))
+            for button in (getattr(row, "buttons", []) or [])
+            if getattr(button, "text", None)
+        ]
+        if values:
+            result.append(values)
+    return result
+
+
+def detect_word_length(msg, total_tokens: int = 0) -> int:
+    if msg is None:
         return 0
+    text_blob = " ".join((
+        getattr(msg, "raw_text", "") or "",
+        getattr(msg, "message", "") or "",
+    ))
+    match = re.search(
+        r"\b([3-7])\s*-?\s*letter(?:\s+word)?\b",
+        text_blob, re.IGNORECASE,
+    )
+    if match:
+        return int(match.group(1))
 
-    # 1. Exact button column count (most reliable for 4, 5, 6, 7 letter grids)
-    if getattr(msg, 'reply_markup', None):
-        rows = getattr(msg.reply_markup, 'rows', [])
-        for r in rows:
-            btns = getattr(r, 'buttons', [])
-            if 3 <= len(btns) <= 7:
-                return len(btns)
-
-    text_blob = (getattr(msg, 'raw_text', '') or '') + " " + (getattr(msg, 'message', '') or '')
-
-    # 2. Explicit "4-letter" / "4 letter" text match
-    len_match = re.search(r'([3-7])\s*-?\s*letter', text_blob, re.IGNORECASE)
-    if len_match:
-        return int(len_match.group(1))
-
-    # 3. Guess counter math (e.g., 5/30 guesses with 20 tokens -> 20 // 5 = 4)
-    guess_match = re.search(r'(\d+)\s*/\s*\d+\s*guess', text_blob, re.IGNORECASE)
-    if guess_match and total_tokens > 0:
-        num_guesses = int(guess_match.group(1))
-        if num_guesses > 0 and total_tokens % num_guesses == 0:
-            calc_len = total_tokens // num_guesses
-            if 3 <= calc_len <= 7:
-                return calc_len
-
+    row_sizes = [
+        len(row) for row in _button_text_rows(msg)
+        if MIN_LENGTH <= len(row) <= MAX_LENGTH
+    ]
+    if row_sizes:
+        counts = Counter(row_sizes)
+        length, count = counts.most_common(1)[0]
+        if len(counts) == 1 or count > len(row_sizes) / 2:
+            return length
     return 0
 
 
-def extract_from_raw_bytes(msg):
-    if not msg:
-        return [], 0
+def _extract_status_tokens(raw_bytes: bytes) -> list[tuple[str, str]]:
+    labels = b"|".join(
+        label.encode("ascii")
+        for label in sorted(ALL_STATUSES, key=len, reverse=True)
+    )
+    pattern = rb"(?:[A-Za-z0-9_]{1,40}:)?(" + labels + rb"):([A-Za-z])(?![A-Za-z])"
+    result = []
+    for status_b, letter_b in re.findall(pattern, raw_bytes, re.IGNORECASE):
+        result.append((
+            status_b.decode("ascii", errors="ignore").lower(),
+            letter_b.decode("ascii", errors="ignore").upper(),
+        ))
+    return result
 
+
+def extract_from_raw_bytes(msg):
+    if msg is None:
+        return [], 0
     try:
         raw_bytes = bytes(msg)
     except Exception:
-        raw_bytes = str(msg.to_dict()).encode('utf-8', errors='ignore')
+        try:
+            raw_bytes = str(msg.to_dict()).encode("utf-8", errors="ignore")
+        except Exception:
+            raw_bytes = b""
 
-    tokens = re.findall(rb'[A-Za-z0-9_]{1,6}:([A-Za-z_]+):([A-Za-z])(?![A-Za-z0-9_])', raw_bytes)
+    tokens = _extract_status_tokens(raw_bytes)
+    markup = getattr(msg, "reply_markup", None)
+    for row in getattr(markup, "rows", []) or []:
+        for button in getattr(row, "buttons", []) or []:
+            data = getattr(button, "data", None)
+            if isinstance(data, str):
+                data = data.encode("utf-8", errors="ignore")
+            if isinstance(data, bytes):
+                tokens.extend(_extract_status_tokens(data))
+    tokens = list(dict.fromkeys(tokens))
 
-    parsed_items = []
-    for status_b, letter_b in tokens:
-        status = status_b.decode('utf-8', errors='ignore').lower()
-        letter = letter_b.decode('utf-8', errors='ignore').upper()
-        if letter.isalpha() and len(letter) == 1:
-            parsed_items.append((status, letter))
+    if not tokens:
+        return [], detect_word_length(msg)
 
-    detected_len = detect_word_length(msg, len(parsed_items))
+    length = detect_word_length(msg, len(tokens))
+    if not length:
+        divisors = [
+            size for size in range(MIN_LENGTH, MAX_LENGTH + 1)
+            if len(tokens) >= size and len(tokens) % size == 0
+        ]
+        if len(divisors) == 1:
+            length = divisors[0]
+        else:
+            return [], 0
 
-    # Fallback divisibility check (4 prioritized properly)
-    if not detected_len and parsed_items:
-        for candidate_len in (4, 5, 6, 7, 3):
-            if len(parsed_items) % candidate_len == 0:
-                detected_len = candidate_len
-                break
-
-    if not detected_len:
-        detected_len = 4
-
-    game_rows = []
-    if parsed_items:
-        for i in range(0, len(parsed_items), detected_len):
-            chunk = parsed_items[i:i + detected_len]
-            if len(chunk) == detected_len:
-                game_rows.append(chunk)
-
-    return game_rows, detected_len
+    rows = []
+    for offset in range(0, len(tokens), length):
+        chunk = tokens[offset:offset + length]
+        if len(chunk) == length:
+            rows.append(chunk)
+    return rows, length
 
 
-def solve_wordseek(length, green_pat, yellow_letters, red_letters, bad_positions):
-    regex = re.compile("^" + "".join(green_pat) + "$")
-    y_set = set(yellow_letters)
-    r_set = set(red_letters)
-
+def solve_wordseek(length, green_pat, minimum_counts, maximum_counts=None, bad_positions=None):
+    if not MIN_LENGTH <= length <= MAX_LENGTH:
+        return []
+    maximum_counts = maximum_counts or {}
+    bad_positions = bad_positions or {}
     results = []
-    for w in ALL_WORDS:
-        if len(w) != length:
+    for word in ALL_WORDS:
+        if len(word) != length:
             continue
-        if not regex.match(w):
+        if any(green_pat[pos] != "." and word[pos] != green_pat[pos]
+               for pos in range(length)):
             continue
-        if r_set and any(ch in r_set for ch in w):
+        counts = Counter(word)
+        if any(counts[letter] < needed for letter, needed in minimum_counts.items()):
             continue
-        if y_set and not y_set.issubset(set(w)):
+        if any(counts[letter] > maximum for letter, maximum in maximum_counts.items()):
             continue
-        if any(w[pos] in bad_chars for pos, bad_chars in bad_positions.items()):
+        if any(word[pos] in letters for pos, letters in bad_positions.items()):
             continue
-        results.append(w)
+        results.append(word)
 
-    common_chars = set("ETAOINSHRDLU")
-    results.sort(
-        key=lambda w: (
-            len(set(w)) != len(w),
-            -sum(1 for c in w if c in common_chars),
-            w
-        )
-    )
+    frequency = _WORD_FREQUENCY or Counter("ETAOINSHRDLU")
+    results.sort(key=lambda word: (
+        len(set(word)) != len(word),
+        -sum(frequency.get(letter, 0) for letter in set(word)),
+        word,
+    ))
     return results
 
 
 def get_matches_from_board(game_rows, length):
-    known_green = ['.'] * length
-    yellows = set()
-    raw_reds = set()
+    if not MIN_LENGTH <= length <= MAX_LENGTH:
+        return [], [], set(), set()
+
+    green = ["."] * length
+    minimum_counts = Counter()
+    maximum_counts = {}
     bad_positions = defaultdict(set)
+    raw_reds = set()
 
     for row in game_rows:
-        row_active = set()
-        for pos, (status, letter) in enumerate(row):
-            if pos >= length:
+        if len(row) != length:
+            continue
+        row_present = Counter()
+        row_absent = Counter()
+        for position, (status, letter) in enumerate(row):
+            status, letter = (status or "").lower(), (letter or "").upper()
+            if len(letter) != 1 or not letter.isalpha():
                 continue
-            if status in ("correct", "match", "green"):
-                known_green[pos] = letter
-                row_active.add(letter)
-            elif status not in ("absent", "red", "wrong"):
-                yellows.add(letter)
-                bad_positions[pos].add(letter)
-                row_active.add(letter)
+            if status in STATUS_GREEN:
+                if green[position] not in (".", letter):
+                    return [], green, set(minimum_counts), raw_reds
+                green[position] = letter
+                row_present[letter] += 1
+            elif status in STATUS_YELLOW:
+                row_present[letter] += 1
+                bad_positions[position].add(letter)
+            elif status in STATUS_RED:
+                row_absent[letter] += 1
+                bad_positions[position].add(letter)
 
-        for pos, (status, letter) in enumerate(row):
-            if pos >= length:
+        # Across guesses take the strongest per-row minimum, not a sum.
+        for letter, count in row_present.items():
+            minimum_counts[letter] = max(minimum_counts[letter], count)
+        for letter in row_absent:
+            maximum_counts[letter] = min(
+                maximum_counts.get(letter, length),
+                row_present.get(letter, 0),
+            )
+            if row_present.get(letter, 0) == 0:
+                raw_reds.add(letter)
+
+    for position, letter in enumerate(green):
+        if letter != ".":
+            bad_positions[position].discard(letter)
+
+    yellows = {
+        letter for letter, count in minimum_counts.items()
+        if count > green.count(letter)
+    }
+    reds = raw_reds - set(green) - yellows
+    matches = solve_wordseek(
+        length, green, minimum_counts, maximum_counts, bad_positions
+    )
+    return matches, green, yellows, reds
+
+
+def _signature(message):
+    try:
+        payload = bytes(message)
+    except Exception:
+        payload = (getattr(message, "raw_text", "") or "").encode(
+            "utf-8", errors="ignore"
+        )
+    return getattr(message, "raw_text", "") or "", payload
+
+
+async def _log_saved(user_client, message):
+    try:
+        await user_client.send_message("me", message)
+    except Exception as exc:
+        print(f"[WORDSEEK] Saved Messages log failed: {exc}")
+
+
+async def _find_latest_board(user_client, chat_id, limit=25):
+    async for message in user_client.iter_messages(chat_id, limit=limit):
+        rows, length = extract_from_raw_bytes(message)
+        if rows and length:
+            return message, rows, length
+    return None, [], 0
+
+
+async def _wait_for_update(user_client, chat_id, sent, current,
+                           previous_signature, board_sender_id, timeout=16):
+    for _ in range(timeout * 2):
+        await asyncio.sleep(0.5)
+        # Some game bots edit the original board instead of sending a new one.
+        if current is not None:
+            try:
+                refreshed = await user_client.get_messages(chat_id, ids=current.id)
+                if refreshed and _signature(refreshed) != previous_signature:
+                    text = (refreshed.raw_text or "").lower()
+                    if any(word in text for word in WIN_KEYWORDS):
+                        return refreshed, "WIN"
+                    if any(word in text for word in INVALID_KEYWORDS):
+                        return refreshed, "INVALID"
+                    rows, length = extract_from_raw_bytes(refreshed)
+                    if rows and length:
+                        return refreshed, "BOARD"
+            except Exception:
+                pass
+
+        async for message in user_client.iter_messages(chat_id, limit=12):
+            if message.id <= sent.id:
                 continue
-            if status in ("absent", "red", "wrong"):
-                bad_positions[pos].add(letter)
-                if letter not in row_active:
-                    raw_reds.add(letter)
-
-    confirmed_present = set(known_green) | yellows
-    reds = raw_reds - confirmed_present
-    matches = solve_wordseek(length, known_green, yellows, reds, bad_positions)
-    return matches, known_green, yellows, reds
-
-
-
+            if board_sender_id and message.sender_id != board_sender_id:
+                continue
+            text = (message.raw_text or "").lower()
+            if any(word in text for word in WIN_KEYWORDS):
+                return message, "WIN"
+            if any(word in text for word in INVALID_KEYWORDS):
+                return message, "INVALID"
+            rows, length = extract_from_raw_bytes(message)
+            if rows and length:
+                return message, "BOARD"
+    return None, "TIMEOUT"
 
 
 def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authorized):
-    global client
-    client = user_client
-    # Original WordSeek commands; .g starts the solver only when explicitly invoked.
-    # ==========================================
-    # 3. /SEARCH COMMAND
-    # ==========================================
-    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}search(?:\s+([3-7]))?$'))
-    async def handle_auto_search(event):
+    """Register commands using closures bound to one user session."""
+    client_key = id(user_client)
+
+    async def allowed(event):
         self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
+        return is_authorized(event.sender_id, self_id)
+
+    @user_client.on(events.NewMessage(outgoing=True, pattern=rf"(?i)^{prefix}search(?:\s+([3-7]))?$"))
+    async def search_handler(event):
+        if not await allowed(event):
             return
-        try:
-            override_len = event.pattern_match.group(1)
-            game_rows = []
-            length = 0
-    
-            if event.is_reply:
-                reply = await event.get_reply_message()
-                game_rows, length = extract_from_raw_bytes(reply)
-    
-            if not game_rows:
-                async for msg in client.iter_messages(event.chat_id, limit=15):
-                    game_rows, length = extract_from_raw_bytes(msg)
-                    if game_rows:
-                        break
-    
-            if override_len:
-                length = int(override_len)
-    
-            if not game_rows:
-                await event.delete()
-                await log_to_saved("⚠️ **`[NO_BOARD_DETECTED]`** — Reply to an active WordSeek grid.")
-                return
-    
-            matches, known_green, yellows, reds = get_matches_from_board(game_rows, length)
-    
-            if not matches:
-                await event.delete()
-                await log_to_saved(
-                    f"🚫 **`[LEXICON_EXHAUSTED // {length}L]`**\n"
-                    f"▸ **Pattern:** `{''.join(known_green)}`\n"
-                    f"▸ **Present:** `{''.join(sorted(yellows)) or 'NONE'}`\n"
-                    f"▸ **Excluded:** `{''.join(sorted(reds)) or 'NONE'}`"
-                )
-                return
-    
-            best = matches[0]
-            alternatives = ", ".join(f"`{w}`" for w in matches[1:12])
-    
-            response = f"🎯 **Optimal Match ({length}-Letter):** `{best}`"
-            if alternatives:
-                response += f"\n⚡ **Candidates ({len(matches)}):** {alternatives}"
-    
-            await event.reply(response)
-    
-        except Exception as e:
-            print(traceback.format_exc())
-            await log_to_saved(f"💥 **`[SEARCH_FAULT]`**\n`{str(e)}`")
-    
-    
-    # ==========================================
-    # 4. /G AUTO-SOLVER ENGINE
-    # ==========================================
-    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}g(?:\s+([3-7]))?$'))
-    async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
+        if not await ensure_lexicon():
+            await event.reply("WordSeek dictionary is unavailable. Check Railway network access or deploy words_alpha.txt.")
+            return
+        override = event.pattern_match.group(1)
+        target = await event.get_reply_message() if event.is_reply else None
+        rows, length = extract_from_raw_bytes(target) if target else ([], 0)
+        if not rows:
+            target, rows, length = await _find_latest_board(user_client, event.chat_id)
+        if override:
+            length = int(override)
+        if not rows or not length:
+            await event.reply("Board detect nahi hua. Active WordSeek grid par reply karke .search bhejein. .raw se diagnostics dekhein.")
+            return
+        matches, green, yellow, red = get_matches_from_board(rows, length)
+        if not matches:
+            await event.reply(
+                f"No candidates for {length}L board.\n"
+                f"Pattern: {''.join(green)}\n"
+                f"Present: {''.join(sorted(yellow)) or '-'}\n"
+                f"Excluded: {''.join(sorted(red)) or '-'}"
+            )
+            return
+        choices = ", ".join(matches[:12])
+        await event.reply(
+            f"WordSeek · {length} letters\nBest: {matches[0]}\n"
+            f"Candidates ({len(matches)}): {choices}"
+        )
+
+    @user_client.on(events.NewMessage(outgoing=True, pattern=rf"(?i)^{prefix}g(?:\s+([3-7]))?$"))
+    async def auto_game_handler(event):
+        if not await allowed(event):
+            return
+        if not await ensure_lexicon():
+            await event.reply("WordSeek dictionary is unavailable. Check Railway network access or deploy words_alpha.txt.")
             return
         chat_id = event.chat_id
-        if chat_id in active_games:
-            await event.delete()
-            await log_to_saved(f"⚙️ **`[ENGINE_BUSY]`** — Already running in chat `{chat_id}`. Use `/s` to stop.")
+        game_key = (client_key, chat_id)
+        if game_key in _ACTIVE_GAMES:
+            await event.reply("WordSeek is already running here. Use .s to stop.")
             return
-    
+
+        override = event.pattern_match.group(1)
+        target = await event.get_reply_message() if event.is_reply else None
+        rows, length = extract_from_raw_bytes(target) if target else ([], 0)
+        if not rows:
+            target, rows, length = await _find_latest_board(user_client, chat_id)
+        if override:
+            length = int(override)
+        if target is None or not rows or not length:
+            await event.reply("Active WordSeek board nahi mila. Board par reply karke .g bhejein.")
+            return
+
+        _ACTIVE_GAMES.add(game_key)
+        tried = set()
+        current = target
+        board_sender_id = target.sender_id
         try:
-            override_len = event.pattern_match.group(1)
-            target_msg = None
-            length = 0
-    
-            if event.is_reply:
-                reply = await event.get_reply_message()
-                r_rows, r_len = extract_from_raw_bytes(reply)
-                if r_rows or re.search(r'[3-7]\s*-?\s*letter', (reply.raw_text or ""), re.IGNORECASE):
-                    target_msg = reply
-                    length = r_len
-    
-            if not target_msg:
-                async for msg in client.iter_messages(chat_id, limit=15):
-                    r_rows, r_len = extract_from_raw_bytes(msg)
-                    if r_rows or re.search(r'[3-7]\s*-?\s*letter', (msg.raw_text or ""), re.IGNORECASE):
-                        target_msg = msg
-                        length = r_len
-                        break
-    
-            await event.delete()
-    
-            if not target_msg:
-                await log_to_saved(f"⚠️ **`[TARGET_NOT_FOUND]`** — No active 3–7L session in `{chat_id}`.")
-                return
-    
-            if override_len:
-                length = int(override_len)
-    
-            if not (3 <= length <= 7):
-                length = 4
-    
-            active_games.add(chat_id)
-            tried_words = set()
-            current_msg = target_msg
-    
-            while chat_id in active_games:
-                raw_txt = (current_msg.raw_text or "").lower()
-    
-                # Stop cleanly if game already completed
-                if any(k in raw_txt for k in WIN_KEYWORDS):
+            for _turn in range(30):
+                if game_key not in _ACTIVE_GAMES:
                     break
-    
-                game_rows, detected_len = extract_from_raw_bytes(current_msg)
-                if not override_len and (3 <= detected_len <= 7):
-                    length = detected_len
-    
-                if not game_rows:
-                    candidates = [w for w in ALL_WORDS if len(w) == length and len(set(w)) == length]
-                    candidates.sort(key=lambda w: sum(1 for c in w if c in "ETAOINSR"), reverse=True)
-                    known_green, yellows, reds = ['.'] * length, set(), set()
+                current_text = (current.raw_text or "").lower()
+                if any(word in current_text for word in WIN_KEYWORDS):
+                    await _log_saved(user_client, f"WordSeek finished in chat {chat_id}.")
+                    break
+
+                rows, detected = extract_from_raw_bytes(current)
+                if rows and detected and not override:
+                    length = detected
+                if not MIN_LENGTH <= length <= MAX_LENGTH:
+                    await _log_saved(user_client, f"WordSeek could not confirm word length in chat {chat_id}.")
+                    break
+
+                if rows:
+                    candidates, green, yellow, red = get_matches_from_board(rows, length)
                 else:
-                    candidates, known_green, yellows, reds = get_matches_from_board(game_rows, length)
-    
-                candidates = [w for w in candidates if w not in tried_words]
-    
+                    candidates = solve_wordseek(length, ["."] * length, Counter(), {}, {})
+                    candidates = [word for word in candidates if len(set(word)) == len(word)]
+                    green, yellow, red = ["."] * length, set(), set()
+                candidates = [word for word in candidates if word not in tried]
                 if not candidates:
-                    await log_to_saved(
-                        f"🚫 **`[SOLVER_HALTED // {length}L]`** (Chat `{chat_id}`)\n"
-                        f"▸ **Mask:** `{''.join(known_green)}` | **In:** `{''.join(sorted(yellows)) or '-'}`"
+                    await _log_saved(
+                        user_client,
+                        f"WordSeek stopped: no candidates ({length}L) in chat {chat_id}. "
+                        f"Pattern: {''.join(green)}; present: {''.join(sorted(yellow)) or '-'}",
                     )
                     break
-    
-                best_word = candidates[0]
-                tried_words.add(best_word)
-    
-                sent_msg = await client.send_message(chat_id, best_word)
-    
-                next_msg = None
-                game_finished = False
-    
-                for _ in range(16):
-                    if chat_id not in active_games:
-                        break
-                    await asyncio.sleep(0.5)
-                    async for msg in client.iter_messages(chat_id, limit=6):
-                        if msg.id > sent_msg.id:
-                            m_text = (msg.raw_text or "").lower()
-                            if any(k in m_text for k in WIN_KEYWORDS):
-                                game_finished = True
-                                next_msg = msg
-                                break
-                            if "is not a valid" in m_text:
-                                next_msg = "INVALID"
-                                break
-                            new_rows, _ = extract_from_raw_bytes(msg)
-                            if new_rows or "guesses" in m_text:
-                                next_msg = msg
-                                break
-                    if next_msg:
-                        break
-    
-                if game_finished or chat_id not in active_games:
+
+                guess = candidates[0]
+                tried.add(guess)
+                previous = _signature(current)
+                sent = await user_client.send_message(chat_id, guess)
+                updated, state = await _wait_for_update(
+                    user_client, chat_id, sent, current, previous,
+                    board_sender_id,
+                )
+                if state == "WIN":
+                    await _log_saved(user_client, f"WordSeek solved in chat {chat_id}: {guess}.")
                     break
-    
-                if next_msg == "INVALID":
+                if state == "INVALID":
                     continue
-                elif next_msg is None:
-                    await log_to_saved(f"⏱️ **`[TIMEOUT]`** — WordSeek bot unresponsive in `{chat_id}`. Stopped.")
+                if state != "BOARD" or updated is None:
+                    await _log_saved(
+                        user_client,
+                        f"WordSeek got no board update after {guess} in chat {chat_id}; stopped safely.",
+                    )
                     break
-                else:
-                    current_msg = next_msg
-                    await asyncio.sleep(1.8)
-    
-        except Exception as e:
-            print(traceback.format_exc())
-            await log_to_saved(f"💥 **`[ENGINE_EXCEPTION]`** (Chat `{chat_id}`)\n`{str(e)}`")
+                current = updated
+                await asyncio.sleep(1.0)
+        except Exception as exc:
+            await _log_saved(
+                user_client,
+                f"WordSeek error in chat {chat_id}: {type(exc).__name__}: {exc}",
+            )
+            raise
         finally:
-            active_games.discard(chat_id)
-    
-    
-    # ==========================================
-    # 5. /S (STOP) & /RAW COMMANDS
-    # ==========================================
-    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}s$'))
-    async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
+            _ACTIVE_GAMES.discard(game_key)
+
+    @user_client.on(events.NewMessage(outgoing=True, pattern=rf"(?i)^{prefix}s$"))
+    async def stop_handler(event):
+        if not await allowed(event):
             return
-        await event.delete()
-        if event.chat_id in active_games:
-            active_games.discard(event.chat_id)
-            await log_to_saved(f"🛑 **`[PROCESS_ABORTED]`** — Stopped manually in `{event.chat_id}`.")
+        game_key = (client_key, event.chat_id)
+        if game_key in _ACTIVE_GAMES:
+            _ACTIVE_GAMES.discard(game_key)
+            await event.reply("WordSeek solver stopped.")
         else:
-            await log_to_saved(f"ℹ️ **`[IDLE]`** — No active solver running in `{event.chat_id}`.")
-    
-    
-    @client.on(events.NewMessage(outgoing=True, pattern=rf'(?i)^{prefix}raw$'))
-    async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
+            await event.reply("No WordSeek solver is running in this chat.")
+
+    @user_client.on(events.NewMessage(outgoing=True, pattern=rf"(?i)^{prefix}raw$"))
+    async def raw_handler(event):
+        if not await allowed(event):
             return
-        if not event.is_reply:
-            await event.delete()
-            await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
+        target = await event.get_reply_message() if event.is_reply else None
+        if target is None:
+            target, _, _ = await _find_latest_board(user_client, event.chat_id)
+        if target is None:
+            await event.reply("Reply to a WordSeek grid with .raw; no recent board was found.")
             return
-    
-        reply = await event.get_reply_message()
-        raw_bytes = bytes(reply)
-        strings = re.findall(rb'[A-Za-z0-9_:]{2,}', raw_bytes)
-        decoded = [s.decode('utf-8', errors='ignore') for s in strings]
-        await event.delete()
-        await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
+        rows, length = extract_from_raw_bytes(target)
+        button_rows = _button_text_rows(target)
+        button_text = " | ".join(" / ".join(row) for row in button_rows[:8]) or "none"
+        statuses = " ".join(
+            f"{status}:{letter}" for row in rows for status, letter in row
+        ) or "none"
+        await event.reply(
+            f"WordSeek diagnostics\nMessage: {target.id}\n"
+            f"Sender: {target.sender_id}\nLength: {length or 'unknown'}\n"
+            f"Rows: {len(rows)}\nStatuses: {statuses[:900]}\n"
+            f"Buttons: {button_text[:900]}"
+        )
+
+    return True
