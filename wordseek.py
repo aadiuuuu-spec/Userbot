@@ -97,6 +97,7 @@ def _solve(board, length, words):
         for status, letter in row[:length]:
             if status in _RED and letter not in row_present:
                 reds.add(letter)
+    reds -= (set(greens) - {"."}) | yellows
     required = (set(greens) - {"."}) | yellows
     pattern = re.compile("^" + "".join(re.escape(c) if c != "." else "." for c in greens) + "$")
     matches = []
