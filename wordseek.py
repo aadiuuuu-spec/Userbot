@@ -239,6 +239,7 @@ def get_matches_from_board(game_rows, length):
 def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authorized):
     global client
     client = user_client
+    # Original WordSeek commands; automatic guesses run only after explicit /g.
     # ==========================================
     # 3. /SEARCH COMMAND
     # ==========================================
@@ -453,12 +454,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -513,9 +510,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -638,9 +632,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -651,9 +642,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -665,12 +653,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -793,9 +777,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -806,9 +787,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -820,12 +798,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -880,9 +854,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1005,9 +976,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1018,9 +986,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1032,12 +997,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1048,9 +1009,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1062,12 +1020,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -1122,9 +1076,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1247,9 +1198,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1260,9 +1208,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1274,12 +1219,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1402,9 +1343,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1415,9 +1353,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1429,12 +1364,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -1489,9 +1420,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1614,9 +1542,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1627,9 +1552,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1641,12 +1563,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1658,12 +1576,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -1718,9 +1632,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1843,9 +1754,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -1856,9 +1764,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -1870,12 +1775,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -1998,9 +1899,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2011,9 +1909,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -2025,12 +1920,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -2085,9 +1976,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -2210,9 +2098,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2223,9 +2108,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -2237,12 +2119,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2253,9 +2131,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -2267,12 +2142,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -2327,9 +2198,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -2452,9 +2320,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2465,9 +2330,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -2479,12 +2341,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -2607,9 +2465,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2620,9 +2475,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
@@ -2634,12 +2486,8 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
         decoded = [s.decode('utf-8', errors='ignore') for s in strings]
         await event.delete()
         await log_to_saved(f"📦 **`[RAW_PACKET_DUMP]`**\n`{', '.join(decoded[:45])}`")
-    
-))
+    ))
     async def handle_auto_search(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         try:
             override_len = event.pattern_match.group(1)
             game_rows = []
@@ -2694,9 +2542,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/g(?:\s+([3-7]))?$'))
     async def handle_auto_game(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         chat_id = event.chat_id
         if chat_id in active_games:
             await event.delete()
@@ -2819,9 +2664,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     # ==========================================
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/s$'))
     async def stop_game_handler(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         await event.delete()
         if event.chat_id in active_games:
             active_games.discard(event.chat_id)
@@ -2832,9 +2674,6 @@ def register_wordseek_handlers(user_client, prefix, refresh_self_id, is_authoriz
     
     @client.on(events.NewMessage(outgoing=True, pattern=r'(?i)^/raw$'))
     async def inspect_raw_packet(event):
-        self_id = await refresh_self_id()
-        if not is_authorized(event.sender_id, self_id):
-            return
         if not event.is_reply:
             await event.delete()
             await log_to_saved("⚠️ **`[USAGE]`** — Reply to a WordSeek message with `/raw`.")
