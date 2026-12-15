@@ -205,7 +205,7 @@ def extract_from_raw_bytes(msg, length_hint=None):
     tokens = list(dict.fromkeys(tokens))
 
     if not tokens:
-        return [], detect_word_length(msg)
+        return [], (length_hint or detect_word_length(msg))
 
     length = length_hint or detect_word_length(msg, len(tokens))
     if not length:
