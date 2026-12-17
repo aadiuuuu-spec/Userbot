@@ -33,7 +33,7 @@ SESSION_STRING: str = _parse_str(os.getenv("SESSION_STRING"))
 OWNER_ID: int = _parse_int(os.getenv("OWNER_ID"), default=0)
 OWNER_USERNAME: str = _parse_str(os.getenv("OWNER_USERNAME"), default="II_YUTA_II").lstrip("@")
 OWNER_URL: str = _parse_str(os.getenv("OWNER_URL"), default=f"https://t.me/{OWNER_USERNAME}" if OWNER_USERNAME else "")
-SUPPORT_URL: str = _parse_str(os.getenv("SUPPORT_URL"), default="https://t.me/Aadixbots") or "https://t.me/Aadixbots"
+SUPPORT_URL: str = "https://t.me/Aadixbots"
 
 ADMIN_IDS: set[int] = _parse_int_set(os.getenv("ADMIN_IDS"))
 CMD_PREFIX: str = _parse_str(os.getenv("CMD_PREFIX"), default=".") or "."
