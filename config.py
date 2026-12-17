@@ -25,6 +25,17 @@ def _parse_str(val: str | None, default: str = "") -> str:
     return val.strip().strip('"').strip("'")
 
 
+def _parse_int_set(val: str | None) -> set[int]:
+    if not val:
+        return set()
+    result: set[int] = set()
+    for part in val.replace(",", " ").split():
+        num = _parse_int(part, default=0)
+        if num:
+            result.add(num)
+    return result
+
+
 BOT_TOKEN: str = _parse_str(os.getenv("BOT_TOKEN"))
 API_ID: int = _parse_int(os.getenv("API_ID"), default=0)
 API_HASH: str = _parse_str(os.getenv("API_HASH"))
